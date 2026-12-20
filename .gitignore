@@ -1,0 +1,23 @@
+# Private hardware files (not for the public repo)
+hardware/vitamins/
+
+# Wi-Fi credentials and other secrets
+secret.py
+secrets.py
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Editors / IDEs
+.vscode/
+.idea/
+.micropico
+*.swp
+
+# OS clutter
+Thumbs.db
+desktop.ini
+.DS_Store
