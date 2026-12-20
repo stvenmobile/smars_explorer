@@ -14,6 +14,11 @@ others; see Credits below.
 - Power: LiPo Amigo Pro + 1S LiPo (substitute for the Galleon 400mAh, which isn't available in the US)
 - Sensor: VL53L1X time-of-flight distance sensor
 
+## Getting started
+
+See [docs/SETUP.md](docs/SETUP.md) to flash MicroPython onto the Inventor 2040 W
+and copy this project onto it.
+
 ## Credits
 
 - **SMARS robot** - originally designed by Kevin Thomas
