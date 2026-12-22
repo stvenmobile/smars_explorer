@@ -28,12 +28,15 @@ POST_HOLES = [(sx*30.3, sy*23.3) for sx in (-1, 1) for sy in (-1, 1)]
 POST_HOLE_D = 2.0                    # pilot for M2.5 self-tapping into post
 
 # Robot battery: 1S 1200 mAh, 61.7 x 36 x 5.1 (lead exits mid short side, facing the rear)
-BAY_X = 61.7 + 0.8                   # pocket length
-BAY_Y = 36.0 + 0.8                   # pocket width
-BAY_WALL_T = 0.8
-BAY_WALL_H = 9.0                     # retaining wall height above plate
-LEAD_GAP = 14.0                      # gap in the end stops for leads (cells' leads exit mid short side)
-REAR_LEAD_SLOT = (6.0, 12.0)         # rear-centre slot in plate: robot cell lead down to the LiPo Amigo
+# Flat battery deck: no pocket walls, the battery is held with an adhesive pad (fits many battery types).
+# Encoder slots at both ends, as in Kevin's tray, lengthened for long N20 encoder motors
+# (chassis_long_n20 moves the motors' back ends 4.44 mm toward the middle). x range, y range:
+ENC_SLOTS = [((-33.5, -20.5), (-4.5, 8.0)),      # front motor (gearbox at y = -27), cable rises here
+             ((20.5, 33.5), (-8.0, 4.5))]        # rear motor (gearbox at y = +27)
+EDGE_NOTCH = (10.0, 6.0)                         # wire notches mid-way along the long edges (width, depth)
+# Support riser under the middle of the Inventor (Kevin's short riser, moved): x range, y range.
+# Sits in the strip beside the battery, so a 61.7 x 36 mm cell still fits, pushed against the opposite side.
+SUPPORT_RISER = ((-4.0, 4.0), (16.5, 20.5))
 
 # Front wall of chassis
 WALL_X_OUT, WALL_X_IN = -35.0, -33.0
@@ -70,48 +73,32 @@ def to_trimesh(m):
 
 # ---------------------------------------------------------------- battery tray
 def battery_tray():
+    """Flat deck on the chassis ribs with the four Inventor posts and one support riser under the middle
+    of the board. No battery walls: stick the battery down with an adhesive pad.
+    Encoder slots at the front and rear ends (lead routing too)."""
     z0, z1 = TRAY_Z0, TRAY_Z0 + PLATE_T
     hx, hy = TRAY_X / 2, TRAY_Y / 2
     plate = box(-hx, hx, -hy, hy, z0, z1)
-    # cable notches along both long edges (motor/encoder cables pass beside the cells)
-    for xc in (-21.0, 0.0, 21.0):
-        for s in (-1, 1):
-            plate -= box(xc - 4, xc + 4, s * hy - 3.0 if s > 0 else -hy - 1, s * hy + 1 if s > 0 else -hy + 3.0, z0 - 1, z1 + 1)
-    # rear-centre slot: the bottom (robot) cell's lead drops through to the LiPo Amigo
-    sx_, sy_ = REAR_LEAD_SLOT
-    plate -= box(hx - sx_, hx + 1, -sy_ / 2, sy_ / 2, z0 - 1, z1 + 1)
-    bx, by = BAY_X / 2, BAY_Y / 2
-    # chassis screw holes, counterbored from the top
+    for (x0, x1), (y0, y1) in ENC_SLOTS:
+        plate -= box(x0, x1, y0, y1, z0 - 1, z1 + 1)
+    w, d = EDGE_NOTCH
+    for sgn in (-1, 1):
+        y0, y1 = (hy - d, hy + 1) if sgn > 0 else (-hy - 1, -hy + d)
+        plate -= box(-w / 2, w / 2, y0, y1, z0 - 1, z1 + 1)
+    # chassis screw holes, counterbored from the top so the battery pad sits flat
     for x, y in CHASSIS_SCREWS:
         plate -= cyl(x, y, z0 - 1, z1 + 1, SCREW_D)
         plate -= cyl(x, y, z1 - CBORE_H, z1 + 1, CBORE_D)
-    # Inventor posts
-    posts = []
+    # Inventor posts: all four corners
+    tray = plate
+    (rx0, rx1), (ry0, ry1) = SUPPORT_RISER
+    tray = tray + box(rx0, rx1, ry0, ry1, z1 - 0.01, POST_TOP)
     for (hxp, hyp) in POST_HOLES:
         sx, sy = np.sign(hxp), np.sign(hyp)
         x0 = hx - POST if sx > 0 else -hx
         y0 = 26.0 - POST if sy > 0 else -26.0
         p = box(x0, x0 + POST, y0, y0 + POST, z1 - 0.01, POST_TOP)
         p -= cyl(hxp, hyp, z1, POST_TOP + 1, POST_HOLE_D)
-        posts.append(p)
-    # retaining walls: long sides (stop short of the posts and corners), short-end stops
-    wz0, wz1 = z1 - 0.01, z1 + BAY_WALL_H
-    walls = []
-    side_len = min(BAY_X / 2, 27.6 - 1.0)         # keep clear of the Inventor posts
-    end_half = by - 2.0
-    for sgn in (-1, 1):
-        y0 = by if sgn > 0 else -by - BAY_WALL_T
-        walls.append(box(-side_len, side_len, y0, y0 + BAY_WALL_T, wz0, wz1))
-    # rear stop: two segments, centre gap for the bottom cell's lead
-    xr = min(bx, hx - BAY_WALL_T)
-    for sgn in (-1, 1):
-        ya, yb = (LEAD_GAP / 2, end_half) if sgn > 0 else (-end_half, -LEAD_GAP / 2)
-        walls.append(box(xr, xr + BAY_WALL_T, ya, yb, wz0, wz1))
-    # front stop: low, stays under the light bar's hook lip
-    xfr = max(-bx - BAY_WALL_T, -hx)
-    walls.append(box(xfr, xfr + BAY_WALL_T, -end_half, end_half, wz0, min(wz1, WALL_TOP - LIP_H - 0.5)))
-    tray = plate
-    for p in posts + walls:
         tray = tray + p
     return tray
 

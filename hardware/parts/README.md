@@ -8,7 +8,7 @@ parts fit it. They **replace** Kevin's Battery Holder and Speaker Holder.
 
 | File | What it is | Print |
 |---|---|---|
-| `stl/battery_tray.stl` | Tray for the robot LiPo + the four Inventor posts | PLA or PETG, flat as exported, no supports |
+| `stl/battery_tray.stl` | Flat battery deck with the four Inventor posts and encoder slots | PLA or PETG, flat as exported, no supports |
 | `stl/light_bar.stl` | Front light bar for an 8-LED NeoPixel strip, hooks over the front wall | **White or natural PETG** (the thin front wall is the diffuser), on its side as exported, no supports; a brim helps (tall, narrow print) |
 
 `make_parts.py` generates both. Edit the parameters at the top and run
@@ -16,13 +16,18 @@ parts fit it. They **replace** Kevin's Battery Holder and Speaker Holder.
 
 ## Battery tray
 
-- Pocket for the 1S 1200 mAh LiPo (61.7 x 36 x 5.1 mm), lead facing the **rear**: it drops
-  through the rear-centre slot to the LiPo Amigo Pro under the tray, which feeds the Inventor.
-- About 12 mm clearance to the Inventor above the cell.
-- Hardware: 2x M2 screws into the chassis (counterbored so the cell lies flat),
+- A flat deck on the chassis ribs with **all four** Inventor posts. No battery walls or risers:
+  stick the battery down with a double-sided adhesive pad, so almost any flat 1S LiPo fits
+  (up to about 60 x 40 mm between the posts, and about 15 mm tall under the Inventor).
+- Encoder slots at the front and rear ends, as in Kevin's tray, lengthened for long N20 encoder
+  motors (use with the chassis whose motor ledges are moved for those motors). The battery lead
+  can drop through the rear slot to the LiPo Amigo Pro under the tray.
+- One support riser under the middle of the Inventor (Kevin's short riser, moved to the middle
+  of one long side so it stays out of the battery's way). Kevin's long riser is gone.
+  A 61.7 x 36 mm cell fits pushed against the side away from the riser.
+- Wire notches mid-way along both long edges.
+- Hardware: 2x M2 screws into the chassis (counterbored so the pad sits flat),
   4x M2.5 screws to hold the Inventor on the posts.
-- Notches along both long edges let the motor/encoder cables pass.
-- Double-sided foam tape under the cell.
 
 ## Light bar
 
