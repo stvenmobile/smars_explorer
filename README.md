@@ -11,8 +11,14 @@ others; see Credits below.
 - Chassis and build: Kevin McAleer's SMARS Inventor (print the parts from his repo)
 - Controller: Pimoroni Inventor 2040 W
 - Motors: 2x N20 micro gear motors with magnetic encoders (6V, ~70 RPM)
-- Power: LiPo Amigo Pro + 1S LiPo (substitute for the Galleon 400mAh, which isn't available in the US)
+- Power: LiPo Amigo Pro + 1S 1200 mAh LiPo
+- Front lights: Adafruit NeoPixel Stick (8 x 5050) in a custom light bar (replaces the speaker)
+- Camera (planned, top deck): Seeed XIAO ESP32S3 Sense with its own LiPo + second LiPo Amigo Pro
 - Sensor: VL53L1X time-of-flight distance sensor
+
+Controller: ELECFREAKS Joystick:bit V2 (micro:bit) over Bluetooth, see [controller](controller/README.md).
+
+Custom printed parts (battery tray, light bar) are in [hardware/parts](hardware/parts/README.md).
 
 ## Getting started
 
