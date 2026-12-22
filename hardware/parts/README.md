@@ -10,6 +10,7 @@ parts fit it. They **replace** Kevin's Battery Holder and Speaker Holder.
 |---|---|---|
 | `stl/battery_tray.stl` | Flat battery deck with the four Inventor posts and encoder slots | PLA or PETG, flat as exported, no supports |
 | `stl/light_bar.stl` | Front light bar for an 8-LED NeoPixel strip, hooks over the front wall | **White or natural PETG** (the thin front wall is the diffuser), on its side as exported, no supports; a brim helps (tall, narrow print) |
+| `stl/camera_mount.stl` | Fixed forward-facing holder for the XIAO ESP32S3 Sense (top deck) | PLA or PETG, base down as exported, no supports |
 
 `make_parts.py` generates both. Edit the parameters at the top and run
 `python make_parts.py` (needs `pip install manifold3d trimesh numpy`).
@@ -41,3 +42,18 @@ parts fit it. They **replace** Kevin's Battery Holder and Speaker Holder.
   strip to the centre, and up through the channel in the hook into the chassis. DIN goes to
   a free Inventor GPIO; 5V to the battery supply (the LEDs run fine at 3.7-4.2 V).
 - Width is +/-26.8 mm: check it clears the tracks at the front sprockets.
+
+## Camera mount (top deck)
+
+![camera mount](camera_mount.png)
+
+- Holds the XIAO ESP32S3 Sense stack (24.1 x 23.1 x 18 mm) on edge, lens facing forward through
+  the front window. No pan: the robot turns to look around.
+- Push the stack in from the top, lens first against the front wall. A floor ridge stops it sliding
+  back, and small lips at the top of the side walls hold it down.
+- USB-C slots on both sides, so the stack can go in either way round. Vent slots in the sides and
+  an open top and back for cooling; there's a 3 mm gap behind the board for wires or a thin heatsink.
+- Two M2.5 screws through the flanges into the top deck. The deck will sit on M2.5 standoffs that
+  replace the Inventor's corner screws (deck not designed yet; the picture shows a placeholder with
+  15 mm standoffs, which puts the lens about 61 mm above the floor).
+- If your lens isn't centred on the stack, widen or move the window with `CAM_WIN` in `make_parts.py`.

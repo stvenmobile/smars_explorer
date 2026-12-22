@@ -142,6 +142,66 @@ def light_bar():
     return body, info
 
 # ---------------------------------------------------------------- build + export
+# ---------------------------------------------------------------- camera mount
+# Fixed, forward-facing holder for the XIAO ESP32S3 Sense, screwed to the top deck (deck not designed yet).
+# Stack measured: 24.1 mm base -> lens front (x, forward), 23.1 mm across incl. USB-C (y), 18 mm tall (z).
+# The stack stands on edge with the lens pressed against the front wall; a floor ridge stops it sliding back
+# and small lips on the side walls hold it down. USB-C slots on both sides, so it can go in either way round.
+CAM_X, CAM_Y, CAM_Z = 24.1, 23.1, 18.0
+CAM_CLR = 0.3
+CAM_WALL = 1.6
+CAM_FLOOR = 2.0
+CAM_WIRE_GAP = 3.0                     # behind the board: wires, solder joints, a thin heatsink
+CAM_WIN = (16.0, 14.0)                 # lens window (y, z), centred on the stack; widen if your lens is off-centre
+CAM_USB_SLOT = (9.0, 13.0)             # side slot (x length from the board's back face, z height)
+CAM_SCREW_D = 2.7                      # M2.5 clearance, two screws through the flanges into the deck
+CAM_SCREW_Y = 16.8                     # screw holes at y = +/- this, mid-length
+CAM_LIP = 0.6                          # snap lip overhang at the top of the side walls
+
+def camera_mount():
+    """Built with the base on z = 0 and the lens facing -x (robot front). Returns (mount, info)."""
+    ix = CAM_X + 2 * CAM_CLR + CAM_WIRE_GAP
+    iy = CAM_Y + 2 * CAM_CLR
+    iz = CAM_Z + CAM_CLR
+    x0 = 0.0                                   # outer front face
+    xi0, xi1 = x0 + CAM_WALL, x0 + CAM_WALL + ix
+    x1 = xi1 + CAM_WALL
+    hy = iy / 2 + CAM_WALL
+    z1 = CAM_FLOOR + iz + 1.2                 # walls rise 1.2 above the stack for the snap lips
+    body = box(x0, x1, -hy, hy, 0, z1)
+    body -= box(xi0, xi1, -iy / 2, iy / 2, CAM_FLOOR, z1 + 1)          # pocket, open top
+    # flanges for the deck screws
+    fl = box(x0 + 6, x1 - 6, -CAM_SCREW_Y - 3.2, CAM_SCREW_Y + 3.2, 0, CAM_FLOOR)
+    xm = (x0 + x1) / 2
+    for sgn in (-1, 1):
+        fl -= cyl(xm, sgn * CAM_SCREW_Y, -1, CAM_FLOOR + 1, CAM_SCREW_D)
+    body = body + fl
+    # lens window in the front wall
+    wy, wz = CAM_WIN
+    zc = CAM_FLOOR + CAM_Z / 2
+    body -= box(x0 - 1, xi0 + 1, -wy / 2, wy / 2, zc - wz / 2, zc + wz / 2)
+    # board back face position; floor ridge just behind it (leaves the wire gap clear above the ridge)
+    xb = xi0 + CAM_CLR + CAM_X
+    body = body + box(xb + CAM_CLR, xb + CAM_CLR + 1.2, -iy / 2 + 0.01, iy / 2 - 0.01, CAM_FLOOR - 0.01, CAM_FLOOR + 1.5)
+    # USB-C slots in both side walls, around the back (XIAO) board
+    sl, sz = CAM_USB_SLOT
+    for sgn in (-1, 1):
+        ya, yb = (iy / 2 - 1, hy + 1) if sgn > 0 else (-hy - 1, -iy / 2 + 1)
+        body -= box(xb - sl + 1.0, xb + 1.0, ya, yb, zc - sz / 2, zc + sz / 2)
+        # vent slots in the side walls toward the front
+        for k in range(3):
+            xv = xi0 + 3 + k * 3.2
+            body -= box(xv, xv + 1.6, ya, yb, CAM_FLOOR + 3, z1 - 3)
+    # rear wall: big opening for wires and air
+    body -= box(xi1 - 1, x1 + 1, -iy / 2 + 2.5, iy / 2 - 2.5, CAM_FLOOR + 2.0, z1 + 1)
+    # snap lips along the top inside edges of the side walls
+    for sgn in (-1, 1):
+        ya, yb = (iy / 2 - CAM_LIP, iy / 2 + 0.01) if sgn > 0 else (-iy / 2 - 0.01, -iy / 2 + CAM_LIP)
+        body = body + box(xi0 + 2, xi1 - 2, ya, yb, z1 - 1.2, z1)
+    info = dict(length=x1 - x0, width=2 * (CAM_SCREW_Y + 3.2), height=z1, lens_z=zc,
+                screw_x=xm, screw_y=CAM_SCREW_Y, board_back_x=xb)
+    return body, info
+
 def build():
     return battery_tray(), light_bar()
 
@@ -152,8 +212,11 @@ if __name__ == '__main__':
     bt = to_trimesh(bar)                  # print on its side: hook profile needs no supports
     bt.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0]))
     bt.apply_translation(-bt.bounds[0])
-    for name, m in [('battery_tray', tt), ('light_bar', bt)]:
+    cam, cinfo = camera_mount()
+    ct = to_trimesh(cam)                  # print as exported: base down, no supports
+    for name, m in [('battery_tray', tt), ('light_bar', bt), ('camera_mount', ct)]:
         assert m.is_watertight, name
         m.export(f'stl/{name}.stl')
         print(name, 'size', m.extents.round(1), 'mm')
+    print('camera mount', {k: round(v, 1) for k, v in cinfo.items()})
     print('light bar sticks out', round(info['depth'], 1), 'mm in front of the chassis wall;', info)
