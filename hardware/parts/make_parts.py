@@ -19,9 +19,9 @@ from manifold3d import Manifold, Mesh
 TRAY_X, TRAY_Y = 66.0, 54.0          # tray plate footprint, centred on chassis
 TRAY_Z0 = 13.0                       # plate sits on the chassis ribs (raised 1 mm in chassis_long_n20_v2)
 PLATE_T = 2.4                        # plate thickness
-CHASSIS_SCREWS = [(18.0, 13.75), (-18.0, -13.75)]  # M2 tray screws into chassis
-SCREW_D = 2.2                        # clearance hole for M2
-CBORE_D, CBORE_H = 4.4, 1.5          # counterbore so screw heads sit flush (cells lie on top)
+CHASSIS_SCREWS = [(x, y) for x in (-17.0, 17.0) for y in (-13.75, 13.75)]  # M2.5 screws into heat-set inserts in the ribs
+SCREW_D = 2.8                        # clearance hole for M2.5
+CBORE_D, CBORE_H = 5.0, 1.6          # counterbore so low (button/pan) screw heads sit flush (cells lie on top)
 POST = 5.8                           # Inventor support post (square); grows inward, outer faces stay put
 POST_TOP = 32.5                      # Inventor underside height (31.5 on the original-height ribs)
 POST_HOLES = [(sx*30.3, sy*23.3) for sx in (-1, 1) for sy in (-1, 1)]

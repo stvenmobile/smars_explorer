@@ -29,7 +29,7 @@ parts fit it. They **replace** Kevin's Battery Holder and Speaker Holder.
   of one long side so it stays out of the battery's way). Kevin's long riser is gone.
   A 61.7 x 36 mm cell fits pushed against the side away from the riser.
 - Wire notches mid-way along both long edges.
-- Hardware: 2x M2 screws into the chassis (counterbored so the pad sits flat),
+- Hardware: 4x M2.5 x 6-8 mm screws with low heads (button or pan head) into M2.5 heat-set inserts in the chassis ribs (counterbored so the battery pad sits flat),
   4x M2.5 male-female standoffs through the Inventor's corner holes into the posts. The post holes
   are 3.0 mm for standoffs with a 3.5 mm gripping end (posts are 5.8 mm square). Print the tray with
   4 wall loops so the posts are solid around the holes.
@@ -58,7 +58,10 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
 - **Chassis v2 (private, `hardware/vitamins/chassis_long_n20/chassis_long_n20_v2.stl`):** the fixes below
   are built in, so no drilling or adhesive pads: drive-shaft holes 5.0 mm, a 1 mm pad under each
   motor (with the end ledges 1 mm taller), and the four tray ribs 1 mm taller so the tray clears the
-  raised motors. Made by `raise_motors_and_ribs.py` from `chassis_long_n20.stl`.
+  raised motors. Four 3.0 mm blind holes (one per rib) take M2.5 heat-set inserts for the tray,
+  and the Amigo Pro's power button is pressed through a flexible tab in the floor (glue
+  `button_cap.stl` under the tab's free end). Made by `raise_motors_and_ribs.py` from
+  `chassis_long_n20.stl`.
 - **Wheels binding on the chassis side holes:** the motor shafts sat low and off-centre in the
   holes in the chassis sides, so the drive wheels rubbed. Fixed by:
   - drilling the shaft holes out to **3/16" (4.8 mm)**, and
