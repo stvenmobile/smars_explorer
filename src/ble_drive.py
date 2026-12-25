@@ -12,6 +12,9 @@ Buttons:
       AUDIO connector; does nothing harmful without one)
 
 Safety:
+  * obstacle stop: while driving forward, if the VL53L5CX sees something ahead closer than the stopping
+    distance (longer at higher speed), the robot stops, the light bar flashes red and the controller
+    buzzes. Turning on the spot and reversing still work, so you can back away.
   * motors stop if no data arrives for 300 ms, or the controller disconnects (LEDs turn red)
   * motors only run while the controller is connected
   * speed changes are smoothed, so a full stick flick doesn't jerk the robot
@@ -34,6 +37,7 @@ import aioble
 import bluetooth
 from inventor import Inventor, MOTOR_A, MOTOR_B
 from lightbar import LightBar
+import pimoroni_i2c
 
 # ---- settings -------------------------------------------------------------------------
 LEFT, RIGHT = MOTOR_A, MOTOR_B        # from motor_test.py
@@ -50,6 +54,11 @@ HORN_HZ, HORN_VOLUME = 880, 1.0       # horn pitch and volume (0..1); small spea
 TIMEOUT_MS = 300                      # failsafe: motors stop after this long with no data
 RECONNECT_MS = 2000                   # no data for this long: drop the link and reconnect
 NAME_MATCH = "micro:bit"
+OBSTACLE_STOP = True                  # stop for obstacles ahead (VL53L5CX)
+STOP_MM_BASE, STOP_MM_PER_POWER = 100, 150   # stopping distance = base + this x forward power
+                                      # (about 20 cm at normal-mode full speed, 25 cm in fast mode)
+SENSOR_ROWS = range(0, 6)             # grid rows to check (0 = top); rows 6-7 see the floor
+SENSOR_COLS = range(1, 7)             # columns to check: about the robot's width ahead
 # ---------------------------------------------------------------------------------------
 
 UART_SERVICE = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
@@ -57,8 +66,48 @@ FLAG_WRITE_NR, FLAG_WRITE, FLAG_NOTIFY, FLAG_INDICATE = 0x04, 0x08, 0x10, 0x20
 BTN_C, BTN_D, BTN_E, BTN_F = 1, 2, 4, 8
 MODE_COLOURS = {1: (0, 30, 0), 2: (25, 25, 25), 3: (25, 0, 30)}
 
-board = Inventor(init_servos=False)   # servo header 1 drives the light bar
-bar = LightBar()
+board = Inventor(init_servos=False, init_i2c=False)   # servo header 1 drives the light bar;
+bar = LightBar()                                     # I2C is set up below at a faster speed
+
+
+class Obstacles:
+    """VL53L5CX distance grid: nearest thing ahead, ignoring the floor rows. Keeps going without it."""
+
+    def __init__(self):
+        self.sensor = None
+        self.nearest_mm = 9999
+        self.updated = 0
+        if not OBSTACLE_STOP:
+            return
+        try:
+            import breakout_vl53l5cx
+            i2c = pimoroni_i2c.PimoroniI2C(sda=4, scl=5, baudrate=1_000_000)
+            print("Starting the distance sensor...")
+            self.sensor = breakout_vl53l5cx.VL53L5CX(i2c)
+            self.sensor.set_resolution(breakout_vl53l5cx.RESOLUTION_8X8)
+            self.sensor.set_ranging_frequency_hz(15)
+            self.sensor.start_ranging()
+            print("Distance sensor ready - obstacle stop is ON")
+        except Exception as e:
+            self.sensor = None
+            print("Distance sensor not available (%s) - obstacle stop is OFF" % e)
+
+    def poll(self):
+        if self.sensor is None or not self.sensor.data_ready():
+            return
+        d = self.sensor.get_data().distance
+        near = 9999
+        for r in SENSOR_ROWS:
+            for c in SENSOR_COLS:
+                v = d[r * 8 + c]
+                if 0 < v < near:
+                    near = v
+        self.nearest_mm = near
+        self.updated = time.ticks_ms()
+
+    def fresh(self):
+        return self.sensor is not None and time.ticks_diff(time.ticks_ms(), self.updated) < 500
+
 
 
 def horn(on):
@@ -84,6 +133,7 @@ class Drive:
         self.power = [0.0, 0.0]
         self.last = time.ticks_ms()
         self.mode = START_MODE
+        self.blocked = False
 
     def stick(self, x, y):
         fx = (x - CENTRE) / 512
@@ -114,15 +164,27 @@ class Drive:
         self.power = [0.0, 0.0]
         self._apply()
 
+    def forward_power(self):
+        return max(0.0, (self.power[0] + self.power[1]) / 2)
+
     def update(self):
         now = time.ticks_ms()
         dt = time.ticks_diff(now, self.last) / 1000
         self.last = now
         step = RAMP_PER_S * dt
+        target = list(self.target)
+        if self.blocked:
+            # remove any forward part of the command, keep turning and reversing
+            fwd, turn = (target[0] + target[1]) / 2, (target[0] - target[1]) / 2
+            if fwd > 0:
+                target = [turn, -turn]
+                for i in (0, 1):                       # stop now, no ramp
+                    if self.power[i] > target[i] and (self.power[0] + self.power[1]) > 0:
+                        self.power[i] = target[i]
         for i in (0, 1):
-            d = self.target[i] - self.power[i]
+            d = target[i] - self.power[i]
             if abs(d) <= step:
-                self.power[i] = self.target[i]
+                self.power[i] = target[i]
             else:
                 self.power[i] += math.copysign(step, d)
         self._apply()
@@ -185,7 +247,7 @@ class Sender:
         self.task.cancel()
 
 
-async def run_session(device, drive):
+async def run_session(device, drive, obstacles):
     print("Connecting...")
     connection = await device.connect(timeout_ms=10000)
     async with connection:
@@ -201,6 +263,7 @@ async def run_session(device, drive):
         print("Connected - ready to drive. Mode", drive.mode)
 
         buf = b""
+        block_mm = STOP_MM_BASE
         last_rx = time.ticks_ms()
         last_buttons = 0
         lost = False
@@ -242,6 +305,28 @@ async def run_session(device, drive):
                     elif released & BTN_F:
                         horn(False)
                     drive.stick(x, y)
+            # obstacle stop
+            obstacles.poll()
+            if obstacles.fresh():
+                was = drive.blocked
+                wants_forward = (drive.target[0] + drive.target[1]) > 0
+                if was:
+                    # stay stopped until the way ahead clears (with some margin) or the stick is released,
+                    # so the robot doesn't creep toward the obstacle in little jerks
+                    drive.blocked = wants_forward and obstacles.nearest_mm < block_mm + 50
+                else:
+                    block_mm = STOP_MM_BASE + STOP_MM_PER_POWER * drive.forward_power()
+                    drive.blocked = wants_forward and obstacles.nearest_mm < block_mm
+                if drive.blocked and not was:
+                    print("BLOCKED - obstacle at %d cm" % (obstacles.nearest_mm // 10))
+                    sender.send("V")
+                if drive.blocked:
+                    flash_on = (now // 200) % 2 == 0
+                    bar.fill((255, 0, 0) if flash_on else (0, 0, 0))
+                elif was and not lost:
+                    leds(MODE_COLOURS[drive.mode])
+            else:
+                drive.blocked = False
             quiet = time.ticks_diff(now, last_rx)
             if quiet > TIMEOUT_MS:
                 if not lost:
@@ -268,6 +353,7 @@ async def run_session(device, drive):
 async def main():
     drive = Drive()
     bar.startup()
+    obstacles = Obstacles()
     while True:
         leds((0, 0, 30))
         try:
@@ -277,7 +363,7 @@ async def main():
                 leds((30, 12, 0))
                 await asyncio.sleep(2)
                 continue
-            await run_session(device, drive)
+            await run_session(device, drive, obstacles)
         except Exception as e:
             print("Error:", e)
         drive.stop_now()
