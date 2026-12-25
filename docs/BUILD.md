@@ -1,0 +1,62 @@
+# Build notes and photos
+
+Work in progress: the build as of December 2026, before the top deck and camera were fitted.
+
+## Inventor 2040 W on the battery tray
+
+![Inventor on the standoffs](images/build_inventor_top.jpg)
+
+- The Inventor is mounted **turned round**: USB, battery (BAT) and audio plugs face the rear, and the
+  two Qw/ST sockets and the I2C/BG pads are at the front, next to the distance sensor.
+- 22 mm M2.5 standoffs at the corners carry the top deck.
+- The light bar's servo cable plugs into **servo header 1** (signal / + / -).
+- A small speaker on the **AUDIO** connector is the horn.
+
+## Battery tray
+
+![Battery tray with the Inventor lifted](images/build_battery_tray.jpg)
+
+- The 1S LiPo sits on the flat tray, held by an adhesive pad, between the four Inventor posts; the
+  support riser under the middle of one side props up the board.
+- The motor encoder cables loop round to the Inventor's motor ports.
+- The tray is held to the chassis ribs by M2.5 screws into heat-set inserts.
+
+## Tracks
+
+![Track links and pins](images/build_tracks.jpg)
+
+- 16 links per side, joined with lengths of 1.75 mm filament as pins.
+- **Pin ends melted wider with a soldering iron:** after pushing each pin through, touch the iron
+  briefly to both ends so they mushroom out a little. That stops the pins working loose while the
+  robot drives. Keep the heads small and don't press them against the link, or the joint gets stiff.
+### Track tension: get this right
+
+![Track tension, side view](images/build_track_tension.jpg)
+
+**Correct track tension is essential for a smooth-running robot.** The photo shows mine: the track
+sags visibly along the bottom run. That may be a little looser than it needs to be, but **too loose is
+far better than too tight.**
+
+What the motor tests showed (`src/motor_test.py`, robot on a box):
+- A slightly tight track (about half a millimetre too short) cost **20-50 % of the motor's speed**,
+  needed much more power to start at low speed, and made the speed pulse once per lap.
+- The looser track cost only **2-8 %**, and both sides ran within 3 % of each other.
+
+If a track is tight: flex every joint first (a stiff joint feels just like a tight track), check
+nothing rubs on the chassis, then reprint the links slightly longer (see the build notes in
+[hardware/parts](../hardware/parts/README.md)). Check a loose track doesn't jump teeth when turning on
+carpet.
+
+## Wiring summary
+
+| From | To |
+|---|---|
+| LiPo | LiPo Amigo Pro BAT; Amigo DEVICE to the Inventor's BAT socket |
+| Left / right motor (with encoder) | Inventor motor ports, swapped so "forward" drives forward (see `src/motor_test.py`) |
+| NeoPixel stick DIN / 5V / GND | Servo header 1: signal / + / - (GP10) |
+| VL53L5CX 3V-6V / SDA / SCL / GND | Inventor I2C/BG pads: 3V3 / SDA / SCL / GND (INT not used yet) |
+| Speaker | Inventor AUDIO connector |
+| NP-BX1 contacts (+ / -) via fork lugs | Slide switch, then the XIAO ESP32S3's BAT+ / BAT- pads |
+
+See [hardware/parts](../hardware/parts/README.md) for the printed parts and build notes (motor height,
+shaft holes, track tension).

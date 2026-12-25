@@ -73,6 +73,13 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
 - **Stiff new gearbox:** one motor was hard to start and ran slower at first. Running both motors
   at about half speed for 10-15 minutes, changing direction now and then, brought them within
   about 1% of each other at full speed (`src/motor_test.py` shows the speed of each side).
+- **Track pins:** the links are joined with 1.75 mm filament. After fitting each pin, touch a
+  soldering iron briefly to both ends to melt them slightly wider, so the pins can't work loose
+  while the robot drives. Keep the heads small and clear of the link so the joint stays free.
+- **Track tension is critical:** getting it right is essential for a smooth-running robot. Aim for
+  a visible sag along the bottom run; too loose is far better than too tight. In testing, a track
+  about half a millimetre too short cost 20-50 % of the motor's speed, while the looser one cost
+  2-8 %. Photo and details in [docs/BUILD.md](../../docs/BUILD.md#track-tension-get-this-right).
 - **Track tension:** if the tracks are tight on the wheels, first flex each joint to make sure none
   are stiff. If they are still tight, reprint the links scaled along the track length only
   (100.5-101 %), leaving the other two axes at 100 %. Each 0.5 % adds about 1 mm to the loop.

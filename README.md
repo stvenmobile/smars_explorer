@@ -8,17 +8,31 @@ others; see Credits below.
 
 ## Hardware
 
-- Chassis and build: Kevin McAleer's SMARS Inventor (print the parts from his repo)
-- Controller: Pimoroni Inventor 2040 W
-- Motors: 2x N20 micro gear motors with magnetic encoders (6V, ~70 RPM)
-- Power: LiPo Amigo Pro + 1S 1200 mAh LiPo
-- Front lights: Adafruit NeoPixel Stick (8 x 5050) in a custom light bar (replaces the speaker)
-- Camera (planned, top deck): Seeed XIAO ESP32S3 Sense with its own LiPo + second LiPo Amigo Pro
-- Sensor: VL53L1X time-of-flight distance sensor
+- Chassis and build: Kevin McAleer's SMARS Inventor (print the parts from his repo), with
+  full caterpillar tracks
+- Controller: Pimoroni Inventor 2040 W, mounted turned round (USB and battery plugs at the rear)
+- Motors: 2x N20 encoder gear motors with JST-SH connectors
+- Power: LiPo Amigo Pro + 1S LiPo (about 1100-1200 mAh) on a flat battery tray
+- Front lights: Adafruit NeoPixel Stick (8 x 5050) in a custom light bar, on servo header 1
+- Distance sensor: Pimoroni VL53L5CX 8x8 time-of-flight breakout, behind the front panel
+- Horn: small speaker on the Inventor's audio output
+- Camera (top deck): Seeed XIAO ESP32S3 Sense, powered by a swappable Sony NP-BX1-type battery
 
 Controller: ELECFREAKS Joystick:bit V2 (micro:bit) over Bluetooth, see [controller](controller/README.md).
 
-Custom printed parts (battery tray, light bar) are in [hardware/parts](hardware/parts/README.md).
+Custom printed parts (battery tray, light bar, top deck with battery holder, camera mount, front
+panel with eyes) are in [hardware/parts](hardware/parts/README.md). Build photos and wiring:
+[docs/BUILD.md](docs/BUILD.md).
+
+## Software
+
+| File | What it does |
+|---|---|
+| `src/ble_drive.py` | Drive with the Joystick:bit over Bluetooth (started by `main.py`) |
+| `src/main.py` | Runs at power-up; starts `ble_drive.py` |
+| `src/lightbar.py` | Front light bar (run on its own to test it) |
+| `src/motor_test.py` | Step-by-step motor and encoder test, robot on a box |
+| `src/ble_joystick_test.py` | Bluetooth link test, no motors |
 
 ## Getting started
 
