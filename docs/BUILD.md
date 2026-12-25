@@ -1,6 +1,14 @@
 # Build notes and photos
 
-Work in progress: the build as of December 2026, before the top deck and camera were fitted.
+Work in progress: the build as of December 2026. The camera board isn't fitted yet.
+
+## Front view
+
+![Front view with panel, eyes and light bar](images/build_front.jpg)
+
+- Black front panel with printed eyes (AMS multi-colour), the VL53L5CX looking out through the window
+  below them, and the NeoPixel light bar underneath.
+- Top deck with the camera mount at the front and the NP-BX1 holder behind it.
 
 ## Inventor 2040 W on the battery tray
 
@@ -11,6 +19,17 @@ Work in progress: the build as of December 2026, before the top deck and camera 
 - 22 mm M2.5 standoffs at the corners carry the top deck.
 - The light bar's servo cable plugs into **servo header 1** (signal / + / -).
 - A small speaker on the **AUDIO** connector is the horn.
+
+## Distance sensor wiring
+
+![VL53L5CX wired to the Inventor's I2C/BG pads](images/build_sensor_wiring.jpg)
+
+- Four wires from the VL53L5CX (mounted upside down on the back of the front panel) to the Inventor's
+  **I2C/BG** pads at its front edge: 3V3, SDA, SCL and GND. INT isn't used.
+- The sensor needs ST's firmware file, `vl53l5cx_firmware.bin`, in the **root** of the Inventor's
+  filesystem (Thonny: right-click > Upload to /). Get it from Pimoroni's
+  [VL53L5CX MicroPython guide](https://learn.pimoroni.com/article/micropython-and-vl53l5cx).
+- Test it with `src/sensor_test.py`.
 
 ## Battery tray
 

@@ -31,6 +31,7 @@ panel with eyes) are in [hardware/parts](hardware/parts/README.md). Build photos
 | `src/ble_drive.py` | Drive with the Joystick:bit over Bluetooth (started by `main.py`) |
 | `src/main.py` | Runs at power-up; starts `ble_drive.py` |
 | `src/lightbar.py` | Front light bar (run on its own to test it) |
+| `src/sensor_test.py` | VL53L5CX distance sensor test: prints the 8x8 grid |
 | `src/motor_test.py` | Step-by-step motor and encoder test, robot on a box |
 | `src/ble_joystick_test.py` | Bluetooth link test, no motors |
 
