@@ -11,7 +11,6 @@
  *   buttons  bit 0..3 = C, D, E, F   bit 4 = A   bit 5 = B
  * Accepts lines from the robot:
  *   "V"        short vibration
- *   "T<hz>"    short beep, e.g. "T880"
  *   "S<text>"  show text on the LEDs, e.g. "S2"
  */
 let connected = false
@@ -20,7 +19,8 @@ pins.setPull(DigitalPin.P12, PinPullMode.PullUp)
 pins.setPull(DigitalPin.P13, PinPullMode.PullUp)
 pins.setPull(DigitalPin.P14, PinPullMode.PullUp)
 pins.setPull(DigitalPin.P15, PinPullMode.PullUp)
-pins.digitalWritePin(DigitalPin.P16, 0)
+// the Joystick:bit's vibration motor is ON when P16 is LOW, so keep it HIGH (off) by default
+pins.digitalWritePin(DigitalPin.P16, 1)
 
 bluetooth.startUartService()
 basic.showIcon(IconNames.Diamond)          // waiting for the robot
@@ -28,9 +28,9 @@ basic.showIcon(IconNames.Diamond)          // waiting for the robot
 bluetooth.onBluetoothConnected(function () {
     connected = true
     basic.showIcon(IconNames.Yes)
-    pins.digitalWritePin(DigitalPin.P16, 1)
-    basic.pause(100)
     pins.digitalWritePin(DigitalPin.P16, 0)
+    basic.pause(100)
+    pins.digitalWritePin(DigitalPin.P16, 1)
 })
 
 bluetooth.onBluetoothDisconnected(function () {
@@ -43,11 +43,9 @@ bluetooth.onUartDataReceived(serial.delimiters(Delimiters.NewLine), function () 
     if (msg.length == 0) return
     let cmd = msg.charAt(0)
     if (cmd == "V") {
-        pins.digitalWritePin(DigitalPin.P16, 1)
-        basic.pause(150)
         pins.digitalWritePin(DigitalPin.P16, 0)
-    } else if (cmd == "T") {
-        music.playTone(parseInt(msg.substr(1)), 100)
+        basic.pause(150)
+        pins.digitalWritePin(DigitalPin.P16, 1)
     } else if (cmd == "S") {
         basic.showString(msg.substr(1))
     }

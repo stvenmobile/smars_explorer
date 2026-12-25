@@ -5,7 +5,7 @@ No motors are driven. The robot:
   * scans for a micro:bit and connects to its Bluetooth UART service
   * prints the joystick data and the update rate
   * shows the stick on the Inventor's LEDs (direction = colour, push = brightness)
-  * button C -> vibrates the controller, D -> beep, E -> shows "OK" on the micro:bit
+  * button C -> vibrates the controller, E -> shows "OK" on the micro:bit
   * turns the LEDs red and prints LOST if no data arrives for 300 ms (the future motor failsafe)
 
 Run it from Thonny (open the file, press Run). Ctrl+C to stop.
@@ -120,8 +120,6 @@ async def run_session(device):
                     pressed = buttons & ~last_buttons
                     if pressed & 1:
                         await send(outgoing, "V")
-                    if pressed & 2:
-                        await send(outgoing, "T880")
                     if pressed & 4:
                         await send(outgoing, "SOK")
                     last_buttons = buttons

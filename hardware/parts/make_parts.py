@@ -9,10 +9,11 @@ All dimensions in mm. Robot frame: x = forward is NEGATIVE x (front wall at x=-3
 y = left/right, z = up from the chassis floor.
 Run:  python make_parts.py      -> writes STL files in ./stl/
 """
+import math
 import os
 import numpy as np
 import trimesh
-from manifold3d import Manifold, Mesh
+from manifold3d import CrossSection, Manifold, Mesh
 
 # ---------------------------------------------------------------- parameters
 # Chassis interface (measured from the SMARS Inventor chassis)
@@ -76,6 +77,11 @@ def cyl_x(y, z, x0, x1, d, seg=48):
 def hex_prism_x(y, z, x0, x1, r):
     """Hexagonal prism along x, corner radius r: corners up and down, flats facing +/-y (vertical)."""
     c = Manifold.cylinder(x1 - x0, r, r, 6)
+    return c.transform([[0, 0, 1, x0], [0, 1, 0, y], [-1, 0, 0, z]])
+
+def cone_x(y, z, x0, x1, d0, d1, seg=48):
+    """Cone along x from diameter d0 at x0 to d1 at x1."""
+    c = Manifold.cylinder(x1 - x0, d0 / 2, d1 / 2, seg)
     return c.transform([[0, 0, 1, x0], [0, 1, 0, y], [-1, 0, 0, z]])
 
 def cone(x, y, z0, z1, d0, d1, seg=48):
@@ -319,19 +325,21 @@ def np_holder(mount_holes=True):
     return body, bat, info
 
 # ---------------------------------------------------------------- top deck
-# Flat plate on four M2.5 standoffs that replace the Inventor's corner screws. Carries the NP-BX1 holder
-# (built in, lying across the deck, contacts on the +y side) and the camera mount (screwed on at the front).
-# The VL53L1X bracket will hang under the front edge (to be added once the sensor is measured).
+# Flat plate on four M2.5 standoffs that replace the Inventor's corner screws. The Inventor is mounted
+# turned round (USB / battery / audio plugs at the rear, Qw/ST sockets at the front). The deck carries
+# the NP-BX1 holder (built in, lying across the deck, contacts on the +y side), the camera mount (screwed
+# on at the front) and the VL53L5CX sensor bracket (screwed underneath the front edge).
+STANDOFF = 22.0                      # standoff height above the Inventor board
+INVENTOR_T = 1.6
+DECK_Z0 = POST_TOP + INVENTOR_T + STANDOFF   # deck underside height on the robot
 DECK_T = NP_FLOOR                    # plate thickness (same as the battery holder floor)
-DECK_X = (-37.5, 33.0)               # front edge overhangs the Inventor by 4.5 mm (sensor bracket goes there)
+DECK_X = (-42.9, 33.0)               # front edge flush with the front panel / light bar
 DECK_HY = 28.0
 DECK_HOLE_D = 2.8                    # M2.5 clearance for the screws into the standoffs
-DECK_HOLE_CLEAR = 3.2                # keep parts this far from each standoff hole centre (screw head / hex)
 NP_DECK_X = (-5.6, 27.4)             # battery holder footprint along the robot (33 mm wide)
 CAM_DECK_X0 = -37.5                  # camera mount front face
-# USER and RESET button access, both sides (photo-estimated positions; generous slots)
-BTN_SLOT_X = (-25.0, -11.0)
-BTN_SLOT_Y = (20.6, 26.4)
+BRACKET_SCREWS = [(-38.2, -17.0), (-38.2, 17.0)]   # countersunk M2.5 screws, deck -> front panel flange
+CSK_D = 5.2                          # countersink for M2.5 flat-head screws
 
 def deck_plate(z0=0.0):
     """Top deck with the battery holder built in. Built with its underside at z = z0 (robot x/y frame).
@@ -353,13 +361,82 @@ def deck_plate(z0=0.0):
     cam_screws = [(CAM_DECK_X0 + cinfo['screw_x'], s * cinfo['screw_y']) for s in (-1, 1)]
     for (cx, cy) in cam_screws:
         deck -= cyl(cx, cy, z0 - 1, z0 + DECK_T + 1, CAM_SCREW_D)
-    # button access slots, both sides
-    for sgn in (-1, 1):
-        ya, yb = BTN_SLOT_Y if sgn > 0 else (-BTN_SLOT_Y[1], -BTN_SLOT_Y[0])
-        deck -= box(BTN_SLOT_X[0], BTN_SLOT_X[1], ya, yb, z0 - 1, z0 + DECK_T + 1)
+    # sensor bracket screws, countersunk from the top (heads flush; fit them before the camera mount)
+    for (bx, by) in BRACKET_SCREWS:
+        deck -= cyl(bx, by, z0 - 1, z0 + DECK_T + 1, DECK_HOLE_D)
+        deck -= cone(bx, by, z0 + DECK_T - (CSK_D - DECK_HOLE_D) / 2, z0 + DECK_T + 0.01, DECK_HOLE_D, CSK_D)
     info = dict(size=(x1 - x0, 2 * DECK_HY), holder_x=NP_DECK_X, holder_len=L,
-                cam_screws=cam_screws, contacts_side='+y')
+                cam_screws=cam_screws, contacts_side='+y', deck_z0=z0)
     return deck, info
+
+# ---------------------------------------------------------------- VL53L5CX front panel
+# A flat front for the robot, flush with the light bar's front face, from just above the light bar up to
+# the underside of the top deck. Narrower between the chassis corner tabs, full light-bar width above them.
+# The Pimoroni VL53L5CX breakout (about 19 x 22 mm, M2.5 holes 13.5 mm apart near the sensor edge) sits
+# behind the panel UPSIDE DOWN, its sensor looking out through a window that widens toward the front so it
+# doesn't cut into the sensor's view. Held by 2x M2.5 countersunk screws from the front, nuts behind the board.
+SEN_W, SEN_H, SEN_T = 19.0, 22.0, 1.6
+SEN_HOLE_PITCH, SEN_HOLE_EDGE = 13.5, 2.0       # hole spacing, hole centre to the sensor edge
+SEN_CHIP = (6.4, 3.0, 1.5)                      # sensor package: width, height, thickness
+SEN_WINDOW_Z = 32.0                             # sensor height above the floor (robot z)
+SEN_FOV_HALF = 35.0                             # window flare, a little over the sensor's diagonal half-angle
+PANEL_FRONT_X = -42.9                           # flush with the light bar front
+PANEL_T = 2.5
+PANEL_Z0 = 24.2                                 # just above the light bar (its top is at 23.8)
+PANEL_HY_LOW, PANEL_HY_HIGH = 20.5, 26.75       # between the corner tabs / full light-bar width
+PANEL_STEP_Z = 32.5                             # above the corner tabs (they reach about 32)
+PANEL_FLANGE = (5.4, 4.0)                       # flange under the deck: depth behind the panel, thickness
+# Eyes printed into the panel's front face (multi-colour with the AMS): white 10 mm discs with black pupils.
+# The panel prints front face down, so the eyes are in the first layers and come out flush.
+EYE_D, PUPIL_D = 10.0, 4.5
+EYE_Y, EYE_Z = 11.0, 46.0                       # eye centres: +/- y, height above the floor
+PUPIL_DROP = 0.8                                # pupils sit a little low: a friendlier look
+EYE_DEPTH = 0.8                                 # four 0.2 mm layers of white
+
+def sensor_panel(z_deck):
+    """Front panel + sensor proxy in robot coordinates (deck underside at z_deck). Returns (panel, sensor, info)."""
+    x0, x1 = PANEL_FRONT_X, PANEL_FRONT_X + PANEL_T
+    pnl = box(x0, x1, -PANEL_HY_LOW, PANEL_HY_LOW, PANEL_Z0, z_deck)
+    pnl = pnl + box(x0, x1, -PANEL_HY_HIGH, PANEL_HY_HIGH, PANEL_STEP_Z, z_deck)
+    fd, ft = PANEL_FLANGE
+    pnl = pnl + box(x1 - 0.01, x1 + fd, -PANEL_HY_HIGH, PANEL_HY_HIGH, z_deck - ft, z_deck)
+    for (bx, by) in BRACKET_SCREWS:                                   # M2.5 self-tapping from the deck
+        pnl = pnl - cyl(bx, by, z_deck - ft - 1, z_deck + 1, 2.2)
+    # sensor window: chip-sized at the back, flared toward the front
+    cw, chh, ct = SEN_CHIP
+    zc = SEN_WINDOW_Z
+    wb, hb = cw + 1.0, chh + 1.0
+    grow = 2 * PANEL_T * math.tan(math.radians(SEN_FOV_HALF))
+    win = Manifold.extrude(CrossSection.square([wb + grow, hb + grow], center=True), PANEL_T + 0.02, 0, 0,
+                           [wb / (wb + grow), hb / (hb + grow)])
+    win = win.transform([[0, 0, 1, x0 - 0.01], [1, 0, 0, 0], [0, 1, 0, zc]])     # wide at the front face
+    pnl = pnl - win
+    # board mounting: holes on the hole line (board upside down: holes level with the sensor)
+    hy = SEN_HOLE_PITCH / 2
+    for sgn in (-1, 1):
+        pnl = pnl - cyl_x(sgn * hy, zc, x0 - 1, x1 + 1, 2.8)
+        pnl = pnl - cone_x(sgn * hy, zc, x0 - 0.01, x0 + 1.2, CSK_D, 2.8)
+    pnl = pnl - panel_eyes()                     # recesses for the white eye discs (pupils stay black)
+    sensor = box(x1, x1 + SEN_T, -SEN_W / 2, SEN_W / 2, zc - SEN_HOLE_EDGE, zc - SEN_HOLE_EDGE + SEN_H)
+    info = dict(window_z=zc, front_x=x0, top_of_board_z=zc - SEN_HOLE_EDGE + SEN_H, size_z=z_deck - PANEL_Z0)
+    return pnl, sensor, info
+
+def panel_eyes():
+    """The white parts of the eyes (discs minus pupils), in robot coordinates, flush with the panel front."""
+    x0 = PANEL_FRONT_X
+    eyes = None
+    for sgn in (-1, 1):
+        e = cyl_x(sgn * EYE_Y, EYE_Z, x0, x0 + EYE_DEPTH, EYE_D, 64)
+        e = e - cyl_x(sgn * EYE_Y, EYE_Z - PUPIL_DROP, x0 - 1, x0 + EYE_DEPTH + 1, PUPIL_D, 48)
+        eyes = e if eyes is None else eyes + e
+    return eyes
+
+def panel_print(pnl, ref=None):
+    """Turn the panel (or a part of it, placed relative to `ref`) so the flat front face lies on the bed."""
+    turn = [[0, 0, -1, 0], [0, 1, 0, 0], [1, 0, 0, 0]]
+    t = pnl.transform(turn)
+    bb = (ref.transform(turn) if ref is not None else t).bounding_box()
+    return t.translate([-bb[0], -bb[1], -bb[2]])
 
 def build():
     return battery_tray(), light_bar()
@@ -374,10 +451,13 @@ if __name__ == '__main__':
     npb, _, npinfo = np_holder()
     deck, dinfo = deck_plate()
     print('top deck', dinfo)
+    pnl, _, sinfo = sensor_panel(DECK_Z0)
+    print('front panel', {k: round(v, 1) for k, v in sinfo.items()}, 'deck underside z', DECK_Z0)
     print('NP-BX1 holder', {k: round(v, 1) for k, v in npinfo.items()})
     cam, cinfo = camera_mount()
     ct = to_trimesh(cam)                  # print as exported: base down, no supports
-    for name, m in [('battery_tray', tt), ('light_bar', bt), ('camera_mount', ct), ('np_bx1_holder', to_trimesh(npb)), ('top_deck', to_trimesh(deck))]:
+    for name, m in [('battery_tray', tt), ('light_bar', bt), ('camera_mount', ct), ('np_bx1_holder', to_trimesh(npb)), ('top_deck', to_trimesh(deck)), ('front_panel', to_trimesh(panel_print(pnl))),
+                    ('front_panel_eyes', to_trimesh(panel_print(panel_eyes(), ref=pnl)))]:
         assert m.is_watertight, name
         m.export(f'stl/{name}.stl')
         print(name, 'size', m.extents.round(1), 'mm')

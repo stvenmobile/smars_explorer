@@ -32,10 +32,30 @@ vibrates once on connect.
 
 What to check:
 - Stick moves the Inventor's LEDs: direction = colour, how far = brightness.
-- **C** vibrates the controller, **D** beeps, **E** shows "OK" on the micro:bit.
+- **C** vibrates the controller and **E** shows "OK" on the micro:bit.
 - Switch the controller off: within 300 ms the LEDs go red and it prints **LOST**.
   That's the failsafe the motor code will use.
 - Rate should be around 15-20 updates/s.
+
+## 3. Drive the robot
+
+1. Put the robot on a box so the tracks are off the table.
+2. Copy `src/ble_drive.py` to the Inventor, open it in Thonny and press **Run**.
+3. Turn on the controller. When it connects, the micro:bit shows **2** (normal mode) and the
+   Inventor's LEDs turn white.
+4. Push the stick forward: both tracks should run forward. If not, change `INVERT_Y` (and
+   `INVERT_X` if left and right are swapped) at the top of the file.
+5. To drive without the USB cable: Thonny **File > Save as > Raspberry Pi Pico**, name it
+   `main.py`. It starts by itself when the robot is switched on.
+
+| Control | Does |
+|---|---|
+| Stick forward / back | Drive forward / back |
+| Stick left / right | Turn (spin in place with no forward) |
+| C / D / E | Slow / normal / fast mode (micro:bit shows 1 / 2 / 3) |
+| F | Horn: a tone from the robot's speaker while held (once a speaker is fitted to the Inventor's AUDIO connector) |
+
+The motors stop if no data arrives for 300 ms or the controller disconnects (LEDs go red).
 
 ## Message format
 
@@ -43,7 +63,8 @@ micro:bit to robot, one line per update: `x,y,buttons`
 - `x`, `y`: 0-1023, centre about 512
 - `buttons`: bits 0-3 = C, D, E, F; bit 4 = A; bit 5 = B
 
-Robot to micro:bit: `V` (vibrate), `T<hz>` (beep, e.g. `T880`), `S<text>` (show text).
+Robot to micro:bit: `V` (vibrate), `S<text>` (show text). The controller doesn't beep: the micro:bit's
+music functions crashed it when used together with Bluetooth.
 
 ## Troubleshooting
 

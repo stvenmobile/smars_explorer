@@ -13,6 +13,8 @@ parts fit it. They **replace** Kevin's Battery Holder and Speaker Holder.
 | `stl/camera_mount.stl` | Fixed forward-facing holder for the XIAO ESP32S3 Sense (top deck) | PLA or PETG, base down as exported, no supports |
 | `stl/np_bx1_holder.stl` | Holder for the NP-BX1 camera battery (top deck) | PLA or PETG, base down as exported, no supports |
 | `stl/top_deck.stl` | Top deck on the standoffs, with the NP-BX1 holder built in | PLA or PETG, flat side down as exported, no supports |
+| `stl/front_panel.stl` | Flat front panel holding the VL53L5CX distance sensor, light bar to deck (black) | PLA or PETG, front face down as exported, no supports |
+| `stl/front_panel_eyes.stl` | White parts of the eyes, printed into the front panel (AMS) | Load together with `front_panel.stl` as one object (see below) |
 
 `make_parts.py` generates both. Edit the parameters at the top and run
 `python make_parts.py` (needs `pip install manifold3d trimesh numpy`).
@@ -117,12 +119,32 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
 
 ![top deck](top_deck.png)
 
-- A 70.5 x 56 mm plate on four M2.5 standoffs that replace the Inventor's corner screws (screw holes
-  at the Inventor's hole positions). The NP-BX1 holder is built into it, lying across the deck behind
-  the camera, contacts on one side and the finger gap on the other. (`np_bx1_holder.stl` is the same
-  holder on its own, if you'd rather screw it to something else.)
-- The camera mount screws on at the front with two M2.5 screws and nuts under the deck.
-- Slots on both sides give access to the Inventor's USER and RESET buttons. BOOTSEL is under the
-  camera: use `machine.bootloader()` (or take the deck off) to update firmware.
-- The front edge overhangs the Inventor by 4.5 mm; the VL53L1X bracket will hang under it,
-  offset to one side so it clears the Inventor's USB and battery plugs (to be added).
+- The Inventor is mounted **turned round**: USB, battery and audio plugs face the rear (the lower
+  chassis wall), and its two Qw/ST sockets are at the front, next to the distance sensor.
+- A 74 x 56 mm plate on four **22 mm** M2.5 male-female standoffs that replace the Inventor's corner
+  screws (4x M2.5 x 6 mm screws into the standoffs). The NP-BX1 holder is built in, lying across
+  the deck behind the camera.
+- The camera mount screws on at the front: 2x M2.5 x 6-8 mm screws with nuts under the deck.
+- No button access: USER and RESET are under the battery. Use `machine.bootloader()` for firmware
+  updates and the power switch to reset.
+- **Front panel:** a flat front for the robot, flush with the light bar's front face, from just
+  above the light bar up to the deck (narrower between the chassis corner tabs, full light-bar
+  width above them). It hangs from the deck on 2x M2.5 x 8 mm **countersunk** screws through the
+  deck into its top flange; fit these before the camera mount, which covers them.
+- The Pimoroni VL53L5CX breakout sits behind the panel **upside down** (mounting holes and sensor
+  at the bottom), looking out through a window that widens toward the front so it doesn't cut
+  into the sensor's view. 2x M2.5 x 6 mm countersunk screws from the front, nuts behind the board.
+  The sensor is about 32 mm above the floor. Its Qw/ST socket is reachable from the side; a short
+  Qw/ST cable runs to one of the Inventor's front sockets.
+
+### Printing the front panel with eyes (AMS)
+
+1. In Bambu Studio, select both `front_panel.stl` and `front_panel_eyes.stl` and drag them in
+   together. When asked, choose **load as a single object with multiple parts** (or: add
+   `front_panel.stl`, then right-click it, **Add part > Load**, and pick `front_panel_eyes.stl`).
+   The files are already lined up.
+2. Give the panel black filament and the eyes white. The eyes are the first four layers (0.8 mm),
+   so the white only prints at the start of the job.
+3. The pupils are the black panel showing through, flush with the white.
+
+No AMS: print the panel alone in black and glue on separate 10 mm eyes instead.
