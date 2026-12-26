@@ -93,13 +93,19 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
 - Push the stack in from the top, lens first against the front wall. A floor ridge stops it sliding
   back, and small lips at the top of the side walls hold it down.
 - USB-C slots on both sides, so the stack can go in either way round. Vent slots in the sides.
-- **Power switch on the back wall:** a mini slide switch (two M2 holes 18.5 mm apart) lies on its
-  side with the slide lever facing the rear of the robot. Its body goes in through the window in the
-  back wall, its mounting plate stays outside, and 2x M2 self-tapping screws go in from behind. It
-  sits above the battery, so the lever clears the battery holder. The bay behind the camera board
-  (about 7 mm) holds the switch body and the wires to the XIAO's BAT pads; the wires come in through
+- **Shape:** the pod sticks out 5 mm past the front edge of the deck (over the front panel) for more
+  room inside. The front corners have a 5 mm fillet that starts right at the deck edge; the side
+  walls are 2.6 mm thick so the fillet still leaves 1.2 mm of wall. Rounded top edge, rounded flanges
+  with a chamfered top edge, rounded window and slot corners. The back corners stay small (2 mm) so
+  the switch plate sits on a flat wall.
+- **Power switch on the back wall:** a mini slide switch (two M2 holes, 18.8 mm apart in the mount) lies on its
+  side with the slide lever facing the rear of the robot. Its body goes through the window in the
+  back wall, and 2x M2 screws go through 2.5 mm clearance holes into the switch's own threaded holes (no
+  bosses or nuts). It sits above the battery, so the lever clears the battery holder. The bay behind
+  the camera board is about 12.7 mm deep for the switch body and the wires; the wires come in through
   the opening low in the back wall.
-- The mount sits at the very front of the deck, so it now lines up with the front panel.
+- The deck screw holes haven't moved, so the existing top deck still fits.
+- The mount's nose overhangs the front panel by 5 mm (2.4 mm clear above the panel's top).
 - Two M2.5 screws through the flanges into the top deck. The deck will sit on M2.5 standoffs that
   replace the Inventor's corner screws (deck not designed yet; the picture shows a placeholder with
   15 mm standoffs, which puts the lens about 61 mm above the floor).
@@ -138,6 +144,9 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
   screws (4x M2.5 x 6 mm screws into the standoffs). The NP-BX1 holder is built in, lying across
   the deck behind the camera.
 - The camera mount screws on at the front: 2x M2.5 x 6-8 mm screws with nuts under the deck.
+- **Wire slots:** a 4 x 10 mm slot each side, beside the camera mount's flanges and just below its
+  USB-C side slots. The camera board's serial wires come out of the side slot and drop straight down
+  to the Inventor's GPIO header. Both sides for symmetry; either will do. Big enough for a Dupont plug.
 - No button access: USER and RESET are under the battery. Use `machine.bootloader()` for firmware
   updates and the power switch to reset.
 - **Front panel:** a flat front for the robot, flush with the light bar's front face, from just

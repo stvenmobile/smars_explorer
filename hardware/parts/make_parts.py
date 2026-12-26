@@ -172,21 +172,63 @@ CAM_X, CAM_Y, CAM_Z = 24.1, 23.1, 18.0
 CAM_CLR = 0.3
 CAM_WALL = 1.6
 CAM_FLOOR = 2.0
-CAM_WIRE_GAP = 8.5                     # bay behind the board: power switch, wires, solder joints
+CAM_OVERHANG = 5.0                     # pod front sticks out this far past the deck's front edge
+CAM_WIRE_GAP = 8.5 + CAM_OVERHANG + 0.4  # bay behind the board (switch, wires); back wall stays put, front moved forward
 # Power switch: mini slide switch with two M2 holes 18.5 mm apart, on the BACK wall of the mount, lying on
 # its side with the slide lever facing the rear of the robot. Its body goes in through a window in the
 # back wall into the bay behind the camera board; its mounting plate sits on the outside of the wall and
-# 2x M2 self-tapping screws go in from behind.
-SW_HOLE_PITCH = 18.5
-SW_HOLE_D = 1.8                        # M2 self-tapping
+# 2x M2 screws go through the wall into the switch's threaded holes.
+SW_HOLE_PITCH = 18.8                    # measured 18.5; 18.8 lines up with the real switch
+SW_HOLE_D = 2.5                        # M2 clearance: the switch's own threaded holes act as the nuts
 SW_WINDOW = (12.5, 7.0)                # opening for the switch body: width (across the robot), height
 SW_Z = 15.0                            # switch centre height above the mount's base (above the battery)
-SW_BOSS = (5.0, 2.5)                   # screw bosses on the inside of the back wall: diameter, depth
 CAM_WIN = (16.0, 14.0)                 # lens window (y, z), centred on the stack; widen if your lens is off-centre
 CAM_USB_SLOT = (9.0, 13.0)             # side slot (x length from the board's back face, z height)
 CAM_SCREW_D = 2.7                      # M2.5 clearance, two screws through the flanges into the deck
-CAM_SCREW_Y = 16.8                     # screw holes at y = +/- this, mid-length
+CAM_SCREW_Y = 16.8                     # screw holes at y = +/- this
+CAM_SCREW_DECK_X = -24.3               # screw holes' x on the deck (robot frame); fixed so the printed deck still fits
 CAM_LIP = 0.6                          # snap lip overhang at the top of the side walls
+
+CAM_SIDE_WALL = 2.6                    # side walls: thicker than CAM_WALL so the big front fillet keeps 1.2 mm of wall
+CAM_R_FRONT = CAM_OVERHANG             # front corner fillet: the curve starts right at the deck's front edge
+CAM_R_BACK = 2.0                       # smaller at the back so the switch plate has a flat wall to sit on
+CAM_TOP_R = 1.2                        # rounded top edge all round
+CAM_FL_R = 3.2                         # flange corner radius
+CAM_FL_CH = 0.6                        # chamfer on the flange top edge
+
+def _plan_rr(x0, x1, y0, y1, rf, rb, seg=64):
+    """Rounded rectangle in x-y, front corners (x0) radius rf, back corners (x1) radius rb."""
+    def c(x, y, r):
+        if r <= 0.01:
+            return CrossSection.square([0.02, 0.02]).translate([x - 0.01, y - 0.01])
+        return CrossSection.circle(r, seg).translate([x, y])
+    return CrossSection.batch_hull([c(x0 + rf, y0 + rf, rf), c(x0 + rf, y1 - rf, rf),
+                                    c(x1 - rb, y0 + rb, rb), c(x1 - rb, y1 - rb, rb)])
+
+def _rounded_block(x0, x1, y0, y1, z0, z1, rf, rb, top_r=0.0, top_chamfer=0.0, steps=8):
+    """Block with rounded vertical corners and a rounded (top_r) or chamfered top edge."""
+    if top_r <= 0 and top_chamfer <= 0:
+        return Manifold.extrude(_plan_rr(x0, x1, y0, y1, rf, rb), z1 - z0).translate([0, 0, z0])
+    e = top_r if top_r > 0 else top_chamfer
+    parts = [Manifold.extrude(_plan_rr(x0, x1, y0, y1, rf, rb), z1 - z0 - e).translate([0, 0, z0])]
+    angles = [math.pi / 2 * k / steps for k in range(1, steps + 1)] if top_r > 0 else [None]
+    for t in angles:
+        if t is None:
+            inset, dz = top_chamfer, top_chamfer
+        else:
+            inset, dz = e * (1 - math.cos(t)), e * math.sin(t)
+        sec = _plan_rr(x0 + inset, x1 - inset, y0 + inset, y1 - inset,
+                       max(rf - inset, 0.0), max(rb - inset, 0.0))
+        parts.append(Manifold.extrude(sec, 0.01).translate([0, 0, z1 - e + dz - 0.01]))
+    return Manifold.batch_hull(parts)
+
+def _slot_y(x0, x1, z0, z1, y0, y1, r):
+    """Through-slot along y with a rounded-rectangle outline in x-z."""
+    r = min(r, (x1 - x0) / 2 - 0.001, (z1 - z0) / 2 - 0.001)
+    cs = CrossSection.batch_hull([CrossSection.circle(r, 32).translate([x, z])
+                                  for x in (x0 + r, x1 - r) for z in (z0 + r, z1 - r)])
+    m = Manifold.extrude(cs, y1 - y0)                       # along w; (u, v, w) -> (x=u, y=-w, z=v)
+    return m.transform([[1, 0, 0, 0], [0, 0, -1, y1], [0, 1, 0, 0]])
 
 def camera_mount():
     """Built with the base on z = 0 and the lens facing -x (robot front). Returns (mount, info)."""
@@ -196,42 +238,42 @@ def camera_mount():
     x0 = 0.0                                   # outer front face
     xi0, xi1 = x0 + CAM_WALL, x0 + CAM_WALL + ix
     x1 = xi1 + CAM_WALL
-    hy = iy / 2 + CAM_WALL
+    hy = iy / 2 + CAM_SIDE_WALL
     z1 = CAM_FLOOR + iz + 1.2                 # walls rise 1.2 above the stack for the snap lips
-    body = box(x0, x1, -hy, hy, 0, z1)
-    body -= box(xi0, xi1, -iy / 2, iy / 2, CAM_FLOOR, z1 + 1)          # pocket, open top
-    # flanges for the deck screws
-    fl = box(x0 + 6, x1 - 6, -CAM_SCREW_Y - 3.2, CAM_SCREW_Y + 3.2, 0, CAM_FLOOR)
-    xm = (x0 + x1) / 2
+    # rounded shell: big radius on the front corners, rounded top edge
+    body = _rounded_block(x0, x1, -hy, hy, 0, z1, CAM_R_FRONT, CAM_R_BACK, top_r=CAM_TOP_R)
+    pocket = _rounded_block(xi0, xi1, -iy / 2, iy / 2, CAM_FLOOR, z1 + 1, 1.0, max(CAM_R_BACK - CAM_WALL, 0.0))
+    body -= pocket                                                     # open top
+    # flanges for the deck screws: rounded corners, chamfered top edge
+    xm = CAM_SCREW_DECK_X - CAM_DECK_X0      # screw holes stay where the deck has them
+    fl = _rounded_block(xm - 12.2, xm + 12.2, -CAM_SCREW_Y - 3.2, CAM_SCREW_Y + 3.2, 0, CAM_FLOOR,
+                        CAM_FL_R, CAM_FL_R, top_chamfer=CAM_FL_CH)
     for sgn in (-1, 1):
         fl -= cyl(xm, sgn * CAM_SCREW_Y, -1, CAM_FLOOR + 1, CAM_SCREW_D)
-    body = body + fl
-    # lens window in the front wall
+    body = body + (fl - pocket)
+    # lens window in the front wall, rounded corners
     wy, wz = CAM_WIN
     zc = CAM_FLOOR + CAM_Z / 2
-    body -= box(x0 - 1, xi0 + 1, -wy / 2, wy / 2, zc - wz / 2, zc + wz / 2)
+    body -= _rounded_rect_x(-wy / 2, wy / 2, zc - wz / 2, zc + wz / 2, 2.5, x0 - 1, xi0 + 1)
     # board back face position; floor ridge just behind it (leaves the wire gap clear above the ridge)
     xb = xi0 + CAM_CLR + CAM_X
     body = body + box(xb + CAM_CLR, xb + CAM_CLR + 1.2, -iy / 2 + 0.01, iy / 2 - 0.01, CAM_FLOOR - 0.01, CAM_FLOOR + 1.5)
-    # USB-C slots in both side walls, around the back (XIAO) board
+    # USB-C slots in both side walls, around the back (XIAO) board; rounded vent slots toward the front
     sl, sz = CAM_USB_SLOT
     for sgn in (-1, 1):
         ya, yb = (iy / 2 - 1, hy + 1) if sgn > 0 else (-hy - 1, -iy / 2 + 1)
-        body -= box(xb - sl + 1.0, xb + 1.0, ya, yb, zc - sz / 2, zc + sz / 2)
-        # vent slots in the side walls toward the front
+        body -= _slot_y(xb - sl + 1.0, xb + 1.0, zc - sz / 2, zc + sz / 2, ya, yb, 2.0)
         for k in range(3):
             xv = xi0 + 3 + k * 3.2
-            body -= box(xv, xv + 1.6, ya, yb, CAM_FLOOR + 3, z1 - 3)
-    # back wall: opening low down for the wires, window and screw bosses for the power switch
-    body -= box(xi1 - 1, x1 + 1, -iy / 2 + 3.0, iy / 2 - 3.0, CAM_FLOOR + 1.5, CAM_FLOOR + 6.5)
-    bd, bdep = SW_BOSS
-    hy = SW_HOLE_PITCH / 2
+            body -= _slot_y(xv, xv + 1.6, CAM_FLOOR + 3, z1 - 3, ya, yb, 0.8)
+    # back wall: opening low down for the wires, window and screw holes for the power switch
+    # (no bosses: the switch body acts as the nut, and the bay needs the room)
+    body -= _rounded_rect_x(-iy / 2 + 3.0, iy / 2 - 3.0, CAM_FLOOR + 1.5, CAM_FLOOR + 6.5, 1.5, xi1 - 1, x1 + 1)
+    sy = SW_HOLE_PITCH / 2
     for sgn in (-1, 1):
-        body = body + cyl_x(sgn * hy, SW_Z, xi1 - bdep, xi1 + 0.01, bd)
-        body = body - cyl_x(sgn * hy, SW_Z, xi1 - bdep - 1, x1 + 1, SW_HOLE_D)
+        body = body - cyl_x(sgn * sy, SW_Z, xi1 - 1, x1 + 1, SW_HOLE_D)
     ww, wh = SW_WINDOW
-    body -= box(xi1 - bdep - 1, x1 + 1, -ww / 2, ww / 2, SW_Z - wh / 2, SW_Z + wh / 2)
-    pxc = xi1
+    body -= _rounded_rect_x(-ww / 2, ww / 2, SW_Z - wh / 2, SW_Z + wh / 2, 1.0, xi1 - 1, x1 + 1)
     # snap lips along the top inside edges of the side walls
     for sgn in (-1, 1):
         ya, yb = (iy / 2 - CAM_LIP, iy / 2 + 0.01) if sgn > 0 else (-iy / 2 - 0.01, -iy / 2 + CAM_LIP)
@@ -354,9 +396,13 @@ DECK_X = (-42.9, 33.0)               # front edge flush with the front panel / l
 DECK_HY = 28.0
 DECK_HOLE_D = 2.8                    # M2.5 clearance for the screws into the standoffs
 NP_DECK_X = (-5.6, 27.4)             # battery holder footprint along the robot (33 mm wide)
-CAM_DECK_X0 = -42.5                  # camera mount front face (0.4 mm behind the deck / panel front)
+CAM_DECK_X0 = -42.9 - CAM_OVERHANG   # camera mount front face, CAM_OVERHANG ahead of the deck / panel front
 BRACKET_SCREWS = [(-38.2, -17.0), (-38.2, 17.0)]   # countersunk M2.5 screws, deck -> front panel flange
 CSK_D = 5.2                          # countersink for M2.5 flat-head screws
+# Slots for the camera board's serial wires, one each side (symmetry), beside the camera mount's flanges
+# and next to its USB-C side slots, so the wires can drop straight down to the Inventor's GPIO header.
+# Big enough to pass a Dupont plug. (x from, x to, y inner edge, y outer edge)
+DECK_WIRE_SLOT = (-24.0, -14.0, 21.2, 25.2)
 
 def deck_plate(z0=0.0):
     """Top deck with the battery holder built in. Built with its underside at z = z0 (robot x/y frame).
@@ -382,6 +428,14 @@ def deck_plate(z0=0.0):
     for (bx, by) in BRACKET_SCREWS:
         deck -= cyl(bx, by, z0 - 1, z0 + DECK_T + 1, DECK_HOLE_D)
         deck -= cone(bx, by, z0 + DECK_T - (CSK_D - DECK_HOLE_D) / 2, z0 + DECK_T + 0.01, DECK_HOLE_D, CSK_D)
+    # serial wire slots, rounded ends, both sides
+    sx0, sx1, sy0, sy1 = DECK_WIRE_SLOT
+    r = (sy1 - sy0) / 2
+    for sgn in (-1, 1):
+        yc = sgn * (sy0 + sy1) / 2
+        slot = CrossSection.batch_hull([CrossSection.circle(r, 32).translate([sx0 + r, yc]),
+                                        CrossSection.circle(r, 32).translate([sx1 - r, yc])])
+        deck -= Manifold.extrude(slot, DECK_T + 2).translate([0, 0, z0 - 1])
     info = dict(size=(x1 - x0, 2 * DECK_HY), holder_x=NP_DECK_X, holder_len=L,
                 cam_screws=cam_screws, contacts_side='+y', deck_z0=z0)
     return deck, info

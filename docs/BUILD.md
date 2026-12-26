@@ -1,6 +1,6 @@
 # Build notes and photos
 
-Work in progress: the build as of December 2026. The camera board isn't fitted yet.
+Work in progress: the build as of December 2026.
 
 ## Front view
 
@@ -66,6 +66,31 @@ nothing rubs on the chassis, then reprint the links slightly longer (see the bui
 [hardware/parts](../hardware/parts/README.md)). Check a loose track doesn't jump teeth when turning on
 carpet.
 
+## Camera board wiring (XIAO ESP32S3 Sense)
+
+![Battery leads with fork lugs, and the antenna](images/build_camera_battery_leads.jpg)
+
+- Battery leads soldered to the **BAT+ / BAT- pads** on the underside of the XIAO, ending in fork lugs
+  that go under the NP-BX1 holder's contact screws. The slide switch goes in the + lead.
+- **Fit the antenna.** The XIAO ESP32S3 has no antenna on the board, only the U.FL socket. Without the
+  stick-on antenna it still joins the Wi-Fi but the signal is about -86 dBm and the web page won't
+  load; with it, -52 dBm. Press the plug straight down until it clicks.
+
+![BAT pads on the underside, covered with hot glue](images/build_camera_bat_pads.jpg)
+
+- The BAT pads are small and close together: after soldering, a blob of hot glue over the joints
+  takes the strain off the pads and stops the two wires touching.
+
+![Serial link wires to the Inventor](images/build_camera_serial_wires.jpg)
+
+- Three wires to the Inventor's GPIO header, loosely twisted together: **D6 (TX) to GP1**,
+  **D7 (RX) to GP0**, and **GND to GND**. One ground wire only, run with the two signal wires.
+
+![Camera side of the XIAO](images/build_camera_front.jpg)
+
+- The camera sits on the Sense expansion board on top. Firmware and setup:
+  [firmware/README.md](../firmware/README.md).
+
 ## Wiring summary
 
 | From | To |
@@ -76,6 +101,7 @@ carpet.
 | VL53L5CX 3V-6V / SDA / SCL / GND | Inventor I2C/BG pads: 3V3 / SDA / SCL / GND (INT not used yet) |
 | Speaker | Inventor AUDIO connector |
 | NP-BX1 contacts (+ / -) via fork lugs | Slide switch, then the XIAO ESP32S3's BAT+ / BAT- pads |
+| XIAO D6 (TX) / D7 (RX) / GND | Inventor GP1 (RX) / GP0 (TX) / GND, 115200 baud |
 
 See [hardware/parts](../hardware/parts/README.md) for the printed parts and build notes (motor height,
 shaft holes, track tension).

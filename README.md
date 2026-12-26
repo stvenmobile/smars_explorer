@@ -34,6 +34,7 @@ panel with eyes) are in [hardware/parts](hardware/parts/README.md). Build photos
 | `src/lightbar.py` | Front light bar (run on its own to test it) |
 | `src/sensor_test.py` | VL53L5CX distance sensor test: prints the 8x8 grid |
 | `src/motor_test.py` | Step-by-step motor and encoder test, robot on a box |
+| `firmware/camera_web/` | Camera board sketch (Arduino): web page with live video and driving controls, relays to the Inventor. See [firmware](firmware/README.md) |
 | `src/ble_drive.py`, `src/ble_joystick_test.py` | Earlier micro:bit Bluetooth driving and link test (kept for reference, not installed) |
 
 ## Getting started

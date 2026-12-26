@@ -4,6 +4,7 @@ hardware/vitamins/
 # Wi-Fi credentials and other secrets
 secret.py
 secrets.py
+secrets.h
 
 # Python
 __pycache__/
