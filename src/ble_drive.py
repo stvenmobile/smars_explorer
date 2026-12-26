@@ -21,6 +21,8 @@ Safety:
 
 LEDs (onboard and the front light bar): blue = searching, amber = no controller found,
 green/white/purple = connected in slow/normal/fast, red = link lost.
+Light bar while driving: outer two white = forward, blue sweep toward the turn side = turning,
+flashing red = reversing or just stopped, fast red flash = obstacle stop.
 At power-up the light bar plays a red sweep and a rainbow (a quick check of its wiring).
 
 FIRST RUN: robot on a box. Push the stick forward: both tracks should run forward. If the robot would
@@ -65,6 +67,8 @@ UART_SERVICE = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
 FLAG_WRITE_NR, FLAG_WRITE, FLAG_NOTIFY, FLAG_INDICATE = 0x04, 0x08, 0x10, 0x20
 BTN_C, BTN_D, BTN_E, BTN_F = 1, 2, 4, 8
 MODE_COLOURS = {1: (0, 30, 0), 2: (25, 25, 25), 3: (25, 0, 30)}
+BAR_COLOURS = {1: (0, 160, 0), 2: (120, 120, 120), 3: (150, 0, 180)}   # light bar idle colour per mode
+BRAKE_MS = 1000                       # red flash for this long after the robot comes to a stop
 
 board = Inventor(init_servos=False, init_i2c=False)   # servo header 1 drives the light bar;
 bar = LightBar()                                     # I2C is set up below at a faster speed
@@ -194,6 +198,32 @@ class Drive:
         board.motors[RIGHT].speed(self.power[1] * RIGHT_DIR)
 
 
+_last_moving = [0]
+
+
+def drive_state(drive, now):
+    """Pick the light bar animation from what the motors are doing."""
+    l, r = drive.power
+    fwd, turn = (l + r) / 2, (l - r) / 2              # turn > 0: left track faster = turning right
+    moving = abs(l) > 0.05 or abs(r) > 0.05
+    if drive.blocked:
+        return "blocked"
+    if fwd < -0.05:
+        state = "reverse"
+    elif abs(turn) > 0.12:
+        state = "right" if turn > 0 else "left"
+    elif fwd > 0.05:
+        state = "forward"
+    else:
+        state = None
+    if moving:
+        _last_moving[0] = now
+        return state or "idle"
+    if time.ticks_diff(now, _last_moving[0]) < BRAKE_MS and _last_moving[0]:
+        return "brake"
+    return "idle"
+
+
 async def find_microbit():
     print("Scanning for the controller (5 s)...")
     async with aioble.scan(5000, interval_us=30000, window_us=30000, active=True) as scanner:
@@ -320,11 +350,6 @@ async def run_session(device, drive, obstacles):
                 if drive.blocked and not was:
                     print("BLOCKED - obstacle at %d cm" % (obstacles.nearest_mm // 10))
                     sender.send("V")
-                if drive.blocked:
-                    flash_on = (now // 200) % 2 == 0
-                    bar.fill((255, 0, 0) if flash_on else (0, 0, 0))
-                elif was and not lost:
-                    leds(MODE_COLOURS[drive.mode])
             else:
                 drive.blocked = False
             quiet = time.ticks_diff(now, last_rx)
@@ -340,6 +365,7 @@ async def run_session(device, drive, obstacles):
                     break
             else:
                 drive.update()
+                bar.show(drive_state(drive, now), now, BAR_COLOURS[drive.mode])
         sender.stop()
         try:
             await connection.disconnect()

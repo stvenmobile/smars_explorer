@@ -172,7 +172,16 @@ CAM_X, CAM_Y, CAM_Z = 24.1, 23.1, 18.0
 CAM_CLR = 0.3
 CAM_WALL = 1.6
 CAM_FLOOR = 2.0
-CAM_WIRE_GAP = 3.0                     # behind the board: wires, solder joints, a thin heatsink
+CAM_WIRE_GAP = 8.5                     # bay behind the board: power switch, wires, solder joints
+# Power switch: mini slide switch with two M2 holes 18.5 mm apart, on the BACK wall of the mount, lying on
+# its side with the slide lever facing the rear of the robot. Its body goes in through a window in the
+# back wall into the bay behind the camera board; its mounting plate sits on the outside of the wall and
+# 2x M2 self-tapping screws go in from behind.
+SW_HOLE_PITCH = 18.5
+SW_HOLE_D = 1.8                        # M2 self-tapping
+SW_WINDOW = (12.5, 7.0)                # opening for the switch body: width (across the robot), height
+SW_Z = 15.0                            # switch centre height above the mount's base (above the battery)
+SW_BOSS = (5.0, 2.5)                   # screw bosses on the inside of the back wall: diameter, depth
 CAM_WIN = (16.0, 14.0)                 # lens window (y, z), centred on the stack; widen if your lens is off-centre
 CAM_USB_SLOT = (9.0, 13.0)             # side slot (x length from the board's back face, z height)
 CAM_SCREW_D = 2.7                      # M2.5 clearance, two screws through the flanges into the deck
@@ -213,14 +222,22 @@ def camera_mount():
         for k in range(3):
             xv = xi0 + 3 + k * 3.2
             body -= box(xv, xv + 1.6, ya, yb, CAM_FLOOR + 3, z1 - 3)
-    # rear wall: big opening for wires and air
-    body -= box(xi1 - 1, x1 + 1, -iy / 2 + 2.5, iy / 2 - 2.5, CAM_FLOOR + 2.0, z1 + 1)
+    # back wall: opening low down for the wires, window and screw bosses for the power switch
+    body -= box(xi1 - 1, x1 + 1, -iy / 2 + 3.0, iy / 2 - 3.0, CAM_FLOOR + 1.5, CAM_FLOOR + 6.5)
+    bd, bdep = SW_BOSS
+    hy = SW_HOLE_PITCH / 2
+    for sgn in (-1, 1):
+        body = body + cyl_x(sgn * hy, SW_Z, xi1 - bdep, xi1 + 0.01, bd)
+        body = body - cyl_x(sgn * hy, SW_Z, xi1 - bdep - 1, x1 + 1, SW_HOLE_D)
+    ww, wh = SW_WINDOW
+    body -= box(xi1 - bdep - 1, x1 + 1, -ww / 2, ww / 2, SW_Z - wh / 2, SW_Z + wh / 2)
+    pxc = xi1
     # snap lips along the top inside edges of the side walls
     for sgn in (-1, 1):
         ya, yb = (iy / 2 - CAM_LIP, iy / 2 + 0.01) if sgn > 0 else (-iy / 2 - 0.01, -iy / 2 + CAM_LIP)
         body = body + box(xi0 + 2, xi1 - 2, ya, yb, z1 - 1.2, z1)
     info = dict(length=x1 - x0, width=2 * (CAM_SCREW_Y + 3.2), height=z1, lens_z=zc,
-                screw_x=xm, screw_y=CAM_SCREW_Y, board_back_x=xb)
+                screw_x=xm, screw_y=CAM_SCREW_Y, board_back_x=xb, bay=(xb + CAM_CLR + 1.2, xi1))
     return body, info
 
 # ---------------------------------------------------------------- NP-BX1 battery holder
@@ -236,7 +253,7 @@ NP_CLR = 0.3                  # side and top clearance
 NP_FLOOR = 2.4
 NP_WALL = 1.6                 # side walls
 NP_FRONT = 6.0                # front wall (holds the nuts)
-NP_LIP = (10.0, 1.2)          # partial top over the front of the battery: (length, thickness)
+NP_LIP = (5.0, 1.2)           # partial top over the front of the battery: (length, thickness); 10 held too tight
 NP_LEDGE = (2.0, 1.8, 10.0)   # back ledge: (length, height above floor, centre gap for a fingernail)
 # Contact centres measured from the battery edge nearest contact 1 (confirmed with calipers),
 # with the battery label up and contacts facing the front wall, contact 1 is on the LEFT seen from the front.
@@ -337,7 +354,7 @@ DECK_X = (-42.9, 33.0)               # front edge flush with the front panel / l
 DECK_HY = 28.0
 DECK_HOLE_D = 2.8                    # M2.5 clearance for the screws into the standoffs
 NP_DECK_X = (-5.6, 27.4)             # battery holder footprint along the robot (33 mm wide)
-CAM_DECK_X0 = -37.5                  # camera mount front face
+CAM_DECK_X0 = -42.5                  # camera mount front face (0.4 mm behind the deck / panel front)
 BRACKET_SCREWS = [(-38.2, -17.0), (-38.2, 17.0)]   # countersunk M2.5 screws, deck -> front panel flange
 CSK_D = 5.2                          # countersink for M2.5 flat-head screws
 
@@ -461,5 +478,5 @@ if __name__ == '__main__':
         assert m.is_watertight, name
         m.export(f'stl/{name}.stl')
         print(name, 'size', m.extents.round(1), 'mm')
-    print('camera mount', {k: round(v, 1) for k, v in cinfo.items()})
+    print('camera mount', {k: (round(v, 1) if isinstance(v, float) else v) for k, v in cinfo.items()})
     print('light bar sticks out', round(info['depth'], 1), 'mm in front of the chassis wall;', info)

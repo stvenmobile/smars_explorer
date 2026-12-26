@@ -1,5 +1,5 @@
 # main.py - runs automatically when the robot powers up.
-# It just starts the program below, so you can keep editing that file without touching this one.
+# Starts the main robot program (driving commands from the camera board's web page).
 # To stop it: connect USB, open Thonny and press Stop (or Ctrl+C in the shell).
 # To boot without starting anything: rename or delete main.py on the board.
-import ble_drive
+import robot

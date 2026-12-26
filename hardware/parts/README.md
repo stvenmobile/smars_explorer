@@ -92,8 +92,14 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
   the front window. No pan: the robot turns to look around.
 - Push the stack in from the top, lens first against the front wall. A floor ridge stops it sliding
   back, and small lips at the top of the side walls hold it down.
-- USB-C slots on both sides, so the stack can go in either way round. Vent slots in the sides and
-  an open top and back for cooling; there's a 3 mm gap behind the board for wires or a thin heatsink.
+- USB-C slots on both sides, so the stack can go in either way round. Vent slots in the sides.
+- **Power switch on the back wall:** a mini slide switch (two M2 holes 18.5 mm apart) lies on its
+  side with the slide lever facing the rear of the robot. Its body goes in through the window in the
+  back wall, its mounting plate stays outside, and 2x M2 self-tapping screws go in from behind. It
+  sits above the battery, so the lever clears the battery holder. The bay behind the camera board
+  (about 7 mm) holds the switch body and the wires to the XIAO's BAT pads; the wires come in through
+  the opening low in the back wall.
+- The mount sits at the very front of the deck, so it now lines up with the front panel.
 - Two M2.5 screws through the flanges into the top deck. The deck will sit on M2.5 standoffs that
   replace the Inventor's corner screws (deck not designed yet; the picture shows a placeholder with
   15 mm standoffs, which puts the lens about 61 mm above the floor).
@@ -105,7 +111,7 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
 
 - Holds a Sony NP-BX1-type battery (29.2 x 43.2 x 8.5 mm, 3.6 V 1240 mAh) flat, label up, contacts
   against the front wall. Rounded inside corners follow the battery's rounded edges.
-- **Fitting:** slide the contact end under the 10 mm lip at the front, then press the back end down
+- **Fitting:** slide the contact end under the 5 mm lip at the front, then press the back end down
   past the back ledge. **Removing:** back the contact screws off a turn, then lift the back end
   (the side walls are low there and the ledge has a gap in the middle for a fingernail).
 - **Contacts:** two M2.5 x 8 mm socket-head screws through the front wall, into M2.5 nuts dropped into

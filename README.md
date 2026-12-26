@@ -18,7 +18,8 @@ others; see Credits below.
 - Horn: small speaker on the Inventor's audio output
 - Camera (top deck): Seeed XIAO ESP32S3 Sense, powered by a swappable Sony NP-BX1-type battery
 
-Controller: ELECFREAKS Joystick:bit V2 (micro:bit) over Bluetooth, see [controller](controller/README.md).
+Control: a web page on the camera board (live video + driving controls) over Wi-Fi. The earlier
+micro:bit Bluetooth controller is kept in [controller](controller/README.md). Why: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 Custom printed parts (battery tray, light bar, top deck with battery holder, camera mount, front
 panel with eyes) are in [hardware/parts](hardware/parts/README.md). Build photos and wiring:
@@ -28,12 +29,12 @@ panel with eyes) are in [hardware/parts](hardware/parts/README.md). Build photos
 
 | File | What it does |
 |---|---|
-| `src/ble_drive.py` | Drive with the Joystick:bit over Bluetooth (started by `main.py`) |
-| `src/main.py` | Runs at power-up; starts `ble_drive.py` |
+| `src/robot.py` | Main robot program: driving commands from the camera board's web page (serial link) |
+| `src/main.py` | Runs at power-up; starts `robot.py` |
 | `src/lightbar.py` | Front light bar (run on its own to test it) |
 | `src/sensor_test.py` | VL53L5CX distance sensor test: prints the 8x8 grid |
 | `src/motor_test.py` | Step-by-step motor and encoder test, robot on a box |
-| `src/ble_joystick_test.py` | Bluetooth link test, no motors |
+| `src/ble_drive.py`, `src/ble_joystick_test.py` | Earlier micro:bit Bluetooth driving and link test (kept for reference, not installed) |
 
 ## Getting started
 

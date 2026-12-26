@@ -15,6 +15,8 @@ from plasma import WS2812
 
 NUM = 8
 PIN = 10            # servo header 1
+FIRST_LED_ON_LEFT = True   # LED 0 is at the robot's left end (left as seen from behind the robot).
+                           # The start-up sweep begins at LED 0; if it starts on the right, set False.
 BRIGHTNESS = 0.35   # 0..1; keeps current (and glare) down: full white on all 8 LEDs is about 0.5 A
 
 
@@ -41,6 +43,35 @@ class LightBar:
     def off(self):
         for i in range(self.num):
             self.strip.set_rgb(i, 0, 0, 0)
+
+    def _pos(self, i):
+        """LED index counted from the robot's left end."""
+        return i if FIRST_LED_ON_LEFT else self.num - 1 - i
+
+    def show(self, state, now_ms, mode_rgb=(40, 40, 40)):
+        """Driving animations. state: 'idle', 'forward', 'left', 'right', 'reverse', 'brake' or 'blocked'."""
+        n = self.num
+        half = n // 2
+        frame = [(0, 0, 0)] * n                      # indexed from the robot's left
+        if state == "blocked":                       # fast red flash, whole bar
+            if (now_ms // 150) % 2 == 0:
+                frame = [(255, 0, 0)] * n
+        elif state in ("reverse", "brake"):          # red flash, whole bar
+            if (now_ms // 300) % 2 == 0:
+                frame = [(255, 0, 0)] * n
+        elif state in ("left", "right"):             # blue sweep from the middle toward the turn side
+            step = (now_ms // 90) % (half + 2)       # 0..half lights up, then a short gap
+            for k in range(min(step, half)):
+                i = half - 1 - k if state == "left" else half + k
+                frame[i] = (0, 60, 255)
+        elif state == "forward":                     # outer two white, mode colour (dim) between
+            dim = tuple(c // 2 for c in mode_rgb)
+            frame = [dim] * n
+            frame[0] = frame[n - 1] = (255, 255, 255)
+        else:                                        # idle: mode colour, dim
+            frame = [tuple(c // 2 for c in mode_rgb)] * n
+        for p, rgb in enumerate(frame):
+            self.set(self._pos(p), rgb)
 
     def startup(self):
         """Red sweep left-right-left, a rainbow, then off: shows every LED and the colour order working."""
