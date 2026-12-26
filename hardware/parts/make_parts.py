@@ -187,9 +187,10 @@ CAM_USB_SLOT = (9.0, 13.0)             # side slot (x length from the board's ba
 CAM_SCREW_D = 2.7                      # M2.5 clearance, two screws through the flanges into the deck
 CAM_SCREW_Y = 16.8                     # screw holes at y = +/- this
 CAM_SCREW_DECK_X = -24.3               # screw holes' x on the deck (robot frame); fixed so the printed deck still fits
-CAM_LIP = 0.6                          # snap lip overhang at the top of the side walls
+CAM_LIP = 0.0                          # snap lips at the top of the side walls: removed (the stack wouldn't go in)
+CAM_EXTRA_Y = 0.2                      # extra width between the side walls (opening is 1.4 mm wider than with the lips)
 
-CAM_SIDE_WALL = 2.6                    # side walls: thicker than CAM_WALL so the big front fillet keeps 1.2 mm of wall
+CAM_SIDE_WALL = 2.5                    # side walls: thicker than CAM_WALL so the big front fillet keeps 1.2 mm of wall
 CAM_R_FRONT = CAM_OVERHANG             # front corner fillet: the curve starts right at the deck's front edge
 CAM_R_BACK = 2.0                       # smaller at the back so the switch plate has a flat wall to sit on
 CAM_TOP_R = 1.2                        # rounded top edge all round
@@ -233,7 +234,7 @@ def _slot_y(x0, x1, z0, z1, y0, y1, r):
 def camera_mount():
     """Built with the base on z = 0 and the lens facing -x (robot front). Returns (mount, info)."""
     ix = CAM_X + 2 * CAM_CLR + CAM_WIRE_GAP
-    iy = CAM_Y + 2 * CAM_CLR
+    iy = CAM_Y + 2 * CAM_CLR + CAM_EXTRA_Y
     iz = CAM_Z + CAM_CLR
     x0 = 0.0                                   # outer front face
     xi0, xi1 = x0 + CAM_WALL, x0 + CAM_WALL + ix
@@ -274,8 +275,8 @@ def camera_mount():
         body = body - cyl_x(sgn * sy, SW_Z, xi1 - 1, x1 + 1, SW_HOLE_D)
     ww, wh = SW_WINDOW
     body -= _rounded_rect_x(-ww / 2, ww / 2, SW_Z - wh / 2, SW_Z + wh / 2, 1.0, xi1 - 1, x1 + 1)
-    # snap lips along the top inside edges of the side walls
-    for sgn in (-1, 1):
+    # snap lips along the top inside edges of the side walls (if CAM_LIP > 0)
+    for sgn in ((-1, 1) if CAM_LIP > 0 else ()):
         ya, yb = (iy / 2 - CAM_LIP, iy / 2 + 0.01) if sgn > 0 else (-iy / 2 - 0.01, -iy / 2 + CAM_LIP)
         body = body + box(xi0 + 2, xi1 - 2, ya, yb, z1 - 1.2, z1)
     info = dict(length=x1 - x0, width=2 * (CAM_SCREW_Y + 3.2), height=z1, lens_z=zc,

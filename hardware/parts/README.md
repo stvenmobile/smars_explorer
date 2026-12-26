@@ -91,7 +91,8 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
 - Holds the XIAO ESP32S3 Sense stack (24.1 x 23.1 x 18 mm) on edge, lens facing forward through
   the front window. No pan: the robot turns to look around.
 - Push the stack in from the top, lens first against the front wall. A floor ridge stops it sliding
-  back, and small lips at the top of the side walls hold it down.
+  back. There are no lips at the top (they stopped the stack going in), so if it lifts, hold it with
+  a dab of hot glue or a thin foam strip along one side.
 - USB-C slots on both sides, so the stack can go in either way round. Vent slots in the sides.
 - **Shape:** the pod sticks out 5 mm past the front edge of the deck (over the front panel) for more
   room inside. The front corners have a 5 mm fillet that starts right at the deck edge; the side
