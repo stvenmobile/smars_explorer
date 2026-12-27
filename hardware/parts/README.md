@@ -106,6 +106,16 @@ motor) in Kevin's chassis, with the motor ledges moved to fit them.
   the camera board is about 12.7 mm deep for the switch body and the wires; the wires come in through
   the opening low in the back wall.
 - The deck screw holes haven't moved, so the existing top deck still fits.
+- **Lid** (`camera_lid.stl`, picture `camera_lid.png`): a cap that sits on the walls, with a 2.5 mm skirt
+  round the sides and front (0.2 mm clearance; open at the back so it clears the switch plate). A 3 mm
+  wide snap arm on each side clicks under the top edge of the USB-C slot. To take it off, press both
+  catches in through the slots and lift. Print it upside down (top on the bed, arms up), no supports.
+- **Phi on the lid:** a Greek letter Phi is inlaid flush in the top, 0.6 mm deep, as a separate part
+  (`camera_lid_phi.stl`) for a second colour. In Bambu Studio: import `camera_lid.stl`, right-click it,
+  **Add Part > Load**, pick `camera_lid_phi.stl` (it lands in the right place), and give the Phi its
+  own filament. It prints as the first three layers on the bed, so it comes out crisp.
+  Route the antenna cable out through the open back or the low wire opening, not over the top of a
+  wall, or the lid will pinch it.
 - The mount's nose overhangs the front panel by 5 mm (2.4 mm clear above the panel's top).
 - Two M2.5 screws through the flanges into the top deck. The deck will sit on M2.5 standoffs that
   replace the Inventor's corner screws (deck not designed yet; the picture shows a placeholder with

@@ -18,9 +18,9 @@ others; see Credits below.
 - Horn: small speaker on the Inventor's audio output
 - Camera (top deck): Seeed XIAO ESP32S3 Sense, powered by a swappable Sony NP-BX1-type battery
 
-Control: a web page on the camera board (live video + driving controls) over Wi-Fi. The earlier
-micro:bit Bluetooth controller is kept in [controller](controller/README.md). Why: [docs/DECISIONS.md](docs/DECISIONS.md).
-
+Control: a web page on the camera board (live video + driving controls) over Wi-Fi, and/or the
+micro:bit Joystick:bit over Bluetooth ([controller](controller/README.md)). Both work at the same
+time; the robot also works with just the joystick and no camera. Why: [docs/DECISIONS.md](docs/DECISIONS.md).
 Custom printed parts (battery tray, light bar, top deck with battery holder, camera mount, front
 panel with eyes) are in [hardware/parts](hardware/parts/README.md). Build photos and wiring:
 [docs/BUILD.md](docs/BUILD.md).
@@ -29,13 +29,14 @@ panel with eyes) are in [hardware/parts](hardware/parts/README.md). Build photos
 
 | File | What it does |
 |---|---|
-| `src/robot.py` | Main robot program: driving commands from the camera board's web page (serial link) |
+| `src/robot.py` | Main robot program: drive from the web page (camera board, serial link) or the micro:bit joystick (Bluetooth) |
 | `src/main.py` | Runs at power-up; starts `robot.py` |
 | `src/lightbar.py` | Front light bar (run on its own to test it) |
 | `src/sensor_test.py` | VL53L5CX distance sensor test: prints the 8x8 grid |
 | `src/motor_test.py` | Step-by-step motor and encoder test, robot on a box |
 | `firmware/camera_web/` | Camera board sketch (Arduino): web page with live video and driving controls, relays to the Inventor. See [firmware](firmware/README.md) |
-| `src/ble_drive.py`, `src/ble_joystick_test.py` | Earlier micro:bit Bluetooth driving and link test (kept for reference, not installed) |
+| `src/ble_joystick_test.py` | micro:bit Bluetooth link test |
+| `src/ble_drive.py` | Earlier joystick-only driving program (kept for reference; `robot.py` now does this too) |
 
 ## Getting started
 

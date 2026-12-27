@@ -39,14 +39,18 @@ What to check:
 
 ## 3. Drive the robot
 
+The main program, `src/robot.py`, takes the joystick and the camera board's web page at the same
+time. Whichever is being moved drives; if both are moved, the joystick wins. It also works with no
+camera board at all.
+
 1. Put the robot on a box so the tracks are off the table.
-2. Copy `src/ble_drive.py` to the Inventor, open it in Thonny and press **Run**.
-3. Turn on the controller. When it connects, the micro:bit shows **2** (normal mode) and the
-   Inventor's LEDs turn white.
-4. Push the stick forward: both tracks should run forward. If not, change `INVERT_Y` (and
-   `INVERT_X` if left and right are swapped) at the top of the file.
-5. To drive without the USB cable: Thonny **File > Save as > Raspberry Pi Pico**, name it
-   `main.py`. It starts by itself when the robot is switched on.
+2. Make sure `robot.py`, `main.py` and `lightbar.py` are on the Inventor, and switch it on.
+3. Turn on the controller (any time: the robot keeps looking for it). When it connects, the
+   micro:bit shows the mode (**2** = normal) and the Inventor's LEDs show the mode colour.
+4. Push the stick forward: both tracks should run forward. If not, change `JOY_INVERT_Y` (and
+   `JOY_INVERT_X` if left and right are swapped) near the top of `robot.py`.
+
+`ble_drive.py` is the older joystick-only program, kept for reference.
 
 | Control | Does |
 |---|---|
@@ -55,7 +59,8 @@ What to check:
 | C / D / E | Slow / normal / fast mode (micro:bit shows 1 / 2 / 3) |
 | F | Horn: a tone from the robot's speaker while held (once a speaker is fitted to the Inventor's AUDIO connector) |
 
-The motors stop if no data arrives for 300 ms or the controller disconnects (LEDs go red).
+The motors stop if no data arrives for 300 ms from any controller (LEDs go red). If something blocks the way
+ahead, forward stops and the micro:bit vibrates.
 
 ## Message format
 

@@ -283,6 +283,76 @@ def camera_mount():
                 screw_x=xm, screw_y=CAM_SCREW_Y, board_back_x=xb, bay=(xb + CAM_CLR + 1.2, xi1))
     return body, info
 
+# ---------------------------------------------------------------- camera mount lid
+LID_T = 1.6                            # top thickness
+LID_CLR = 0.2                          # gap between the skirt and the mount's outside
+LID_SKIRT_T, LID_SKIRT_H = 1.2, 2.5    # skirt round the top of the walls (sides and front; open at the back)
+LID_ARM_W, LID_ARM_T = 3.0, 1.0        # snap arm on each side: width (along the robot), thickness
+LID_ARM_X = (20.5, 23.5)               # arm position along the mount: on the straight part of the USB-C slot (x 20..25)
+LID_CATCH = 0.6                        # how far the catch reaches into the slot
+LID_SLIT = 0.6                         # slits either side of each arm so it can flex
+# Greek letter Phi inlaid flush in the top, printed in a second colour (AMS)
+PHI_DEPTH = 0.6                        # inlay depth (3 layers at 0.2 mm)
+PHI_BAR = (21.0, 2.4)                  # upright stroke: length (along the robot), width
+PHI_RING = (15.0, 11.0, 2.2)           # the O: across the robot, along the robot, stroke
+
+def camera_lid(cinfo):
+    """Cap for the camera mount, built in the mount's frame (sits on the walls). Returns (lid, print_lid)."""
+    x1 = cinfo['length']
+    z1 = cinfo['height']
+    hy = (CAM_Y + 2 * CAM_CLR + CAM_EXTRA_Y) / 2 + CAM_SIDE_WALL
+    zt = z1 + LID_T
+    # top: the mount's outline grown by the skirt, rounded top edge
+    g = LID_CLR + LID_SKIRT_T
+    top = _rounded_block(-g, x1 + g, -hy - g, hy + g, z1, zt, CAM_R_FRONT + g, CAM_R_BACK + g, top_r=1.0)
+    # skirt: outer ring minus the mount's outline plus clearance; cut away along the back wall (switch plate)
+    zs = z1 - LID_SKIRT_H
+    outer = _rounded_block(-g, x1 + g, -hy - g, hy + g, zs, z1 + 0.01, CAM_R_FRONT + g, CAM_R_BACK + g)
+    inner = _rounded_block(-LID_CLR, x1 + LID_CLR, -hy - LID_CLR, hy + LID_CLR, zs - 1, z1 + 0.02,
+                           CAM_R_FRONT + LID_CLR, CAM_R_BACK + LID_CLR)
+    skirt = (outer - inner) - box(x1 - CAM_R_BACK - 0.5, x1 + g + 1, -hy - g - 1, hy + g + 1, zs - 1, z1 + 0.02)
+    lid = top + skirt
+    # Phi in the middle of the top, upright stroke along the robot (it's symmetrical, so it reads from either end)
+    bl, bw = PHI_BAR
+    ra, rb, rs = PHI_RING
+    xc = x1 / 2
+    def ellipse(a, b):                                       # a across (y), b along (x)
+        return CrossSection.circle(1.0, 96).scale([b / 2, a / 2])
+    ring = ellipse(ra, rb) - ellipse(ra - 2 * rs, rb - 2 * rs)
+    bar = CrossSection.square([bl, bw]).translate([-bl / 2, -bw / 2])
+    phi2d = (ring + bar).translate([xc, 0])
+    phi = Manifold.extrude(phi2d, PHI_DEPTH + 0.01).translate([0, 0, zt - PHI_DEPTH])
+    lid = lid - phi
+    # snap arms: run down the outside of each side wall to the USB-C slot; the catch hooks under the slot's top edge
+    sl, sz = CAM_USB_SLOT
+    slot_top = cinfo['lens_z'] + sz / 2
+    ax0, ax1 = LID_ARM_X
+    ztop_catch = slot_top - 0.2
+    zc0 = ztop_catch - 1.6                                   # catch height 1.6 (0.4 flat + 1.2 lead-in)
+    yi = hy + LID_CLR                                         # inner face of the arm
+    for sgn in (-1, 1):
+        # slits in the skirt either side of the arm, so the arm flexes from the top
+        for xa, xb in ((ax0 - LID_SLIT, ax0), (ax1, ax1 + LID_SLIT)):
+            y0, y1 = sorted((sgn * (yi - 0.5), sgn * (hy + g + 1)))
+            lid -= box(xa, xb, y0, y1, zs - 1, z1 - 0.01)
+        y0, y1 = sorted((sgn * yi, sgn * (yi + LID_ARM_T)))
+        arm = box(ax0, ax1, y0, y1, zc0, z1 + 0.01)
+        # catch: wedge, full depth at the top (hooks under the slot edge), sloping out to nothing at the bottom
+        cs = CrossSection([[0.0, ztop_catch], [-LID_CATCH, ztop_catch], [-LID_CATCH, ztop_catch - 0.4], [0.0, zc0]])
+        wedge = Manifold.extrude(cs, ax1 - ax0)               # (u, v, w): u = inward depth, v = z, w = x
+        # map (u, v, w) -> (x = ax0 + w, y = sgn * (yi + u) , z = v); keep det = +1
+        if sgn > 0:
+            wedge = wedge.transform([[0, 0, 1, ax0], [1, 0, 0, yi], [0, 1, 0, 0]])
+        else:
+            wedge = wedge.transform([[0, 0, 1, ax0], [-1, 0, 0, -yi], [0, -1, 0, 0]])
+            wedge = wedge.mirror([0, 0, 1])                   # undo the z flip from keeping det = +1
+        lid = lid + arm + wedge
+    # print upside down: top on the bed, arms pointing up
+    flip = lambda m: m.mirror([0, 0, 1]).translate([0, 0, zt])
+    phi = phi ^ Manifold.extrude(phi2d, PHI_DEPTH).translate([0, 0, zt - PHI_DEPTH])   # exactly fills the pocket
+    return lid, flip(lid), phi, flip(phi)
+
+
 # ---------------------------------------------------------------- NP-BX1 battery holder
 # Camera battery (Sony NP-BX1 type, 3.6 V 1240 mAh) on the top deck. The battery lies flat, label up,
 # contact end against the front wall. Two M2.5 socket-head screws go through the front wall (captive nuts
@@ -528,7 +598,9 @@ if __name__ == '__main__':
     print('NP-BX1 holder', {k: round(v, 1) for k, v in npinfo.items()})
     cam, cinfo = camera_mount()
     ct = to_trimesh(cam)                  # print as exported: base down, no supports
-    for name, m in [('battery_tray', tt), ('light_bar', bt), ('camera_mount', ct), ('np_bx1_holder', to_trimesh(npb)), ('top_deck', to_trimesh(deck)), ('front_panel', to_trimesh(panel_print(pnl))),
+    _, lid_p, _, phi_p = camera_lid(cinfo)
+    for name, m in [('battery_tray', tt), ('light_bar', bt), ('camera_mount', ct), ('camera_lid', to_trimesh(lid_p)),
+                    ('camera_lid_phi', to_trimesh(phi_p)), ('np_bx1_holder', to_trimesh(npb)), ('top_deck', to_trimesh(deck)), ('front_panel', to_trimesh(panel_print(pnl))),
                     ('front_panel_eyes', to_trimesh(panel_print(panel_eyes(), ref=pnl)))]:
         assert m.is_watertight, name
         m.export(f'stl/{name}.stl')

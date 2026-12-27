@@ -1,9 +1,15 @@
 """
-smars_explorer - main robot program: driving commands come from the camera board (XIAO ESP32S3 Sense)
-over a serial link. The XIAO serves the web page (live video + driving controls) on your Wi-Fi and
-passes the controls on to the Inventor.
+smars_explorer - main robot program. Two ways to drive, both live at the same time:
 
-Serial link (3.3 V, 115200 baud) on the Inventor's GPIO header:
+  * the web page on the camera board (XIAO ESP32S3 Sense): live video + controls over Wi-Fi,
+    passed to the Inventor over a serial link
+  * the micro:bit Joystick:bit V2 over Bluetooth (controller/joystick_ble.js), straight to the Inventor
+
+Whichever one is being moved drives the robot. If both are moved at once, the joystick wins (you're
+holding it, so it can always take over). Either can change the mode or sound the horn. The robot works
+with just one of them: no camera fitted, or the micro:bit switched off, is fine.
+
+Serial link to the camera board (3.3 V, 115200 baud) on the Inventor's GPIO header:
   Inventor GP0 (UART0 TX)  ->  XIAO D7 (RX)
   Inventor GP1 (UART0 RX)  <-  XIAO D6 (TX)
   Inventor GND             --  XIAO GND        (the boards have separate batteries, so join the grounds)
@@ -11,25 +17,25 @@ Serial link (3.3 V, 115200 baud) on the Inventor's GPIO header:
 Messages, one per line:
   XIAO -> robot
     D <x> <y>    drive: x = turn (-100 left .. 100 right), y = speed (-100 back .. 100 forward).
-                 Sent continuously (about 20 a second) while the page is driving; if they stop for
-                 300 ms the robot stops.
+                 Sent continuously (about 20 a second) while the page is open.
     M <1|2|3>    slow / normal / fast mode
     H <0|1>      horn off / on (tone on the Inventor's AUDIO output)
   robot -> XIAO, about 5 a second
     S <nearest_cm> <blocked 0|1> <mode>    for the web page: distance ahead, obstacle stop, mode
 
-Safety (same as the Bluetooth version):
+Joystick:bit buttons: C / D / E = slow / normal / fast (the micro:bit shows 1 / 2 / 3), F = horn.
+
+Safety (the same for both):
   * obstacle stop with the VL53L5CX: forward stops when something is closer than the stopping distance
-    (longer at higher speed); turning and reversing still work
-  * motors stop if driving messages stop for 300 ms (page closed, Wi-Fi drop, cable off)
+    (longer at higher speed); turning and reversing still work. The joystick buzzes when it happens.
+  * motors stop if a source's messages stop for 300 ms (page closed, Wi-Fi drop, joystick off)
   * speed changes are smoothed; MAX_SPEED caps the top speed in every mode
 
-Light bar: start-up sweep; blue = waiting for the camera board, mode colour when connected,
+Light bar: start-up sweep; blue = waiting for a controller, mode colour when something is connected,
 outer white = forward, blue sweep = turning, red flash = reversing / just stopped,
 fast red flash = obstacle stop, solid red = commands stopped.
-
-The micro:bit Bluetooth version is still in the repo as ble_drive.py (not used on the robot).
 """
+import asyncio
 import math
 import time
 
@@ -47,24 +53,35 @@ START_MODE = 2
 TURN_GAIN = 0.6                       # how hard full left/right turns, relative to forward speed
 MIN_POWER = 0.22                      # power where the tracks just start to move
 RAMP_PER_S = 3.0                      # max change in power per second
-DEADZONE = 5                          # ignore commands smaller than this (of 100)
+DEADZONE = 5                          # web page: ignore commands smaller than this (of 100)
 HORN_HZ, HORN_VOLUME = 880, 1.0
-TIMEOUT_MS = 300                      # stop if driving messages stop for this long
-UART_ID, UART_TX, UART_RX, BAUD = 0, 0, 1, 115200
-STATUS_EVERY_MS = 200
+TIMEOUT_MS = 300                      # a source counts as gone if its messages stop for this long
 OBSTACLE_STOP = True
 STOP_MM_BASE, STOP_MM_PER_POWER = 100, 150
 SENSOR_ROWS = range(0, 6)             # rows 6-7 see the floor
 SENSOR_COLS = range(1, 7)
 BRAKE_MS = 1000
+# camera board (web page)
+USE_CAMERA_BOARD = True
+UART_ID, UART_TX, UART_RX, BAUD = 0, 0, 1, 115200
+STATUS_EVERY_MS = 200
+# micro:bit joystick (Bluetooth)
+USE_JOYSTICK = True
+JOY_NAME = "micro:bit"
+JOY_INVERT_X, JOY_INVERT_Y = False, False
+JOY_CENTRE, JOY_DEADZONE = 512, 50    # stick centre and dead zone (0..1023 scale)
+JOY_SCAN_MS = 3000                    # look for the joystick this long...
+JOY_RESCAN_MS = 3000                  # ...then wait this long before looking again
+JOY_RECONNECT_MS = 2000               # no data for this long: drop the link and look again
 # ---------------------------------------------------------------------------------------
 
 MODE_COLOURS = {1: (0, 30, 0), 2: (25, 25, 25), 3: (25, 0, 30)}
 BAR_COLOURS = {1: (0, 160, 0), 2: (120, 120, 120), 3: (150, 0, 180)}
+BTN_C, BTN_D, BTN_E, BTN_F = 1, 2, 4, 8
 
 board = Inventor(init_servos=False, init_i2c=False)   # servo header 1 drives the light bar
 bar = LightBar()
-uart = UART(UART_ID, baudrate=BAUD, tx=Pin(UART_TX), rx=Pin(UART_RX), timeout=0)
+uart = UART(UART_ID, baudrate=BAUD, tx=Pin(UART_TX), rx=Pin(UART_RX), timeout=0) if USE_CAMERA_BOARD else None
 
 
 def leds(rgb):
@@ -72,12 +89,48 @@ def leds(rgb):
         board.leds.set_rgb(i, *rgb)
 
 
+_horn_on = [False]
+
+
 def horn(on):
+    if on == _horn_on[0]:
+        return
+    _horn_on[0] = on
     if on:
         board.volume(HORN_VOLUME)
         board.play_tone(HORN_HZ)
     else:
         board.stop_playing()
+
+
+class Source:
+    """Latest command from one controller."""
+
+    def __init__(self, name):
+        self.name = name
+        self.x = self.y = 0
+        self.t = None              # time of the last message (None = never)
+        self.horn = False
+
+    def fresh(self, now):
+        return self.t is not None and time.ticks_diff(now, self.t) < TIMEOUT_MS
+
+    def moving(self, now, deadzone):
+        return self.fresh(now) and (abs(self.x) > deadzone or abs(self.y) > deadzone)
+
+
+web = Source("web page")
+joy = Source("joystick")
+joy_link = {"sender": None}        # set while the joystick is connected
+
+
+def choose(now):
+    """Which source drives now: (source or None, x, y, deadzone). The joystick wins if both move."""
+    if joy.moving(now, 0):
+        return joy, joy.x, joy.y, 0          # joystick values already have its dead zone removed
+    if web.moving(now, DEADZONE):
+        return web, web.x, web.y, DEADZONE
+    return None, 0, 0, 0
 
 
 class Obstacles:
@@ -129,12 +182,13 @@ class Drive:
         self.mode = START_MODE
         self.blocked = False
 
-    def command(self, x, y):
+    def command(self, x, y, deadzone=DEADZONE):
         """x = turn, y = speed, both -100..100."""
         fx, fy = x / 100, y / 100
-        dz = DEADZONE / 100
-        fx = 0.0 if abs(fx) < dz else (fx - math.copysign(dz, fx)) / (1 - dz)
-        fy = 0.0 if abs(fy) < dz else (fy - math.copysign(dz, fy)) / (1 - dz)
+        dz = deadzone / 100
+        if dz > 0:
+            fx = 0.0 if abs(fx) < dz else (fx - math.copysign(dz, fx)) / (1 - dz)
+            fy = 0.0 if abs(fy) < dz else (fy - math.copysign(dz, fy)) / (1 - dz)
         fx, fy = max(-1.0, min(1.0, fx)), max(-1.0, min(1.0, fy))
         turn = fx * TURN_GAIN
         left, right = fy + turn, fy - turn
@@ -179,10 +233,26 @@ class Drive:
         board.motors[RIGHT].speed(self.power[1] * RIGHT_DIR)
 
 
+drive = Drive()
+
+
+def set_mode(m, buzz=False):
+    if m == drive.mode:
+        return
+    drive.mode = m
+    print("mode", m)
+    leds(MODE_COLOURS[m])
+    s = joy_link["sender"]
+    if s:
+        s.send("S%d" % m)                    # keep the micro:bit's display in step
+        if buzz:
+            s.send("V")
+
+
 _last_moving = [0]
 
 
-def drive_state(drive, now):
+def drive_state(now):
     l, r = drive.power
     fwd, turn = (l + r) / 2, (l - r) / 2
     moving = abs(l) > 0.05 or abs(r) > 0.05
@@ -204,57 +274,206 @@ def drive_state(drive, now):
     return "idle"
 
 
-def main():
-    drive = Drive()
-    bar.startup()
-    obstacles = Obstacles()
-    for m in board.motors:
-        m.enable()
-    drive.stop_now()
+# ------------------------------------------------------------------ camera board (serial)
+_uart_buf = [b""]
 
-    buf = b""
-    last_cmd = None                  # time of the last driving message (None = none yet)
+
+def read_camera_board(now):
+    n = uart.any()
+    if not n:
+        return
+    buf = _uart_buf[0] + uart.read(n)
+    if len(buf) > 256:
+        buf = buf[-64:]
+    while b"\n" in buf:
+        line, buf = buf.split(b"\n", 1)
+        parts = line.decode("ascii", "ignore").strip().split()
+        if not parts:
+            continue
+        try:
+            if parts[0] == "D" and len(parts) == 3:
+                web.x, web.y = int(parts[1]), int(parts[2])
+                web.t = now
+            elif parts[0] == "M" and parts[1] in ("1", "2", "3"):
+                set_mode(int(parts[1]))
+            elif parts[0] == "H":
+                web.horn = parts[1] == "1"
+        except (ValueError, IndexError):
+            pass
+    _uart_buf[0] = buf
+
+
+# ------------------------------------------------------------------ micro:bit joystick (Bluetooth)
+def joy_axis(v, invert):
+    f = (v - JOY_CENTRE) / 512
+    if invert:
+        f = -f
+    dz = JOY_DEADZONE / 512
+    if abs(f) < dz:
+        return 0
+    f = (f - math.copysign(dz, f)) / (1 - dz)
+    return int(max(-1.0, min(1.0, f)) * 100)
+
+
+class Sender:
+    """Sends messages to the micro:bit in the background, so a slow write never holds up driving."""
+
+    def __init__(self, outgoing):
+        self.outgoing = outgoing
+        self.queue = []
+        self.task = asyncio.create_task(self._run())
+
+    def send(self, text):
+        if len(self.queue) < 8:
+            self.queue.append(text)
+
+    async def _run(self):
+        while True:
+            if self.queue:
+                text = self.queue.pop(0)
+                try:
+                    await self.outgoing.write((text + "\n").encode(), timeout_ms=300)
+                except Exception as e:
+                    print("joystick send failed:", text, e)
+            await asyncio.sleep_ms(20)
+
+    def stop(self):
+        self.task.cancel()
+
+
+async def joystick_task():
+    import aioble
+    import bluetooth
+    uart_service = bluetooth.UUID("6E400001-B5A3-F393-E0A9-E50E24DCCA9E")
+    FLAG_WRITE_NR, FLAG_WRITE, FLAG_NOTIFY, FLAG_INDICATE = 0x04, 0x08, 0x10, 0x20
+
+    async def find():
+        async with aioble.scan(JOY_SCAN_MS, interval_us=30000, window_us=30000, active=True) as scanner:
+            async for result in scanner:
+                name = result.name()
+                if name and JOY_NAME in name:
+                    print("Found the joystick", name, "rssi", result.rssi)
+                    return result.device
+        return None
+
+    async def session(device):
+        connection = await device.connect(timeout_ms=10000)
+        async with connection:
+            service = await connection.service(uart_service)
+            if service is None:
+                raise RuntimeError("UART service not found - is the controller program running?")
+            incoming = outgoing = None
+            async for ch in service.characteristics():     # micro:bit swaps the usual roles: pick by property
+                if ch.properties & (FLAG_NOTIFY | FLAG_INDICATE):
+                    incoming = ch
+                elif ch.properties & (FLAG_WRITE | FLAG_WRITE_NR):
+                    outgoing = ch
+            if incoming is None or outgoing is None:
+                raise RuntimeError("UART characteristics not found")
+            use_indicate = bool(incoming.properties & FLAG_INDICATE)
+            await incoming.subscribe(notify=not use_indicate, indicate=use_indicate)
+            sender = Sender(outgoing)
+            joy_link["sender"] = sender
+            sender.send("S%d" % drive.mode)
+            print("Joystick connected")
+            buf = b""
+            last_rx = time.ticks_ms()
+            last_buttons = 0
+            try:
+                while connection.is_connected():
+                    try:
+                        if use_indicate:
+                            data = await incoming.indicated(timeout_ms=100)
+                        else:
+                            data = await incoming.notified(timeout_ms=100)
+                    except asyncio.TimeoutError:
+                        data = None
+                    now = time.ticks_ms()
+                    if data:
+                        buf += data
+                        while b"\n" in buf:
+                            line, buf = buf.split(b"\n", 1)
+                            try:
+                                x, y, buttons = (int(v) for v in line.decode().strip().split(","))
+                            except ValueError:
+                                continue
+                            last_rx = now
+                            joy.x = joy_axis(x, JOY_INVERT_X)
+                            joy.y = joy_axis(y, JOY_INVERT_Y)
+                            joy.t = now
+                            pressed = buttons & ~last_buttons
+                            released = last_buttons & ~buttons
+                            last_buttons = buttons
+                            for bit, mode in ((BTN_C, 1), (BTN_D, 2), (BTN_E, 3)):
+                                if pressed & bit:
+                                    set_mode(mode, buzz=True)
+                            if pressed & BTN_F:
+                                joy.horn = True
+                            elif released & BTN_F:
+                                joy.horn = False
+                    if time.ticks_diff(now, last_rx) > JOY_RECONNECT_MS:
+                        print("Joystick quiet - reconnecting")
+                        break
+            finally:
+                joy_link["sender"] = None
+                sender.stop()
+                joy.horn = False
+            try:
+                await connection.disconnect()
+            except Exception:
+                pass
+        print("Joystick disconnected")
+
+    print("Looking for the joystick (switch on the micro:bit any time)")
+    while True:
+        try:
+            device = await find()
+            if device is None:
+                await asyncio.sleep_ms(JOY_RESCAN_MS)
+                continue
+            await session(device)
+        except Exception as e:
+            print("Joystick error:", e)
+        joy.t = None
+        joy.horn = False
+        await asyncio.sleep(1)
+
+
+# ------------------------------------------------------------------ main loop
+async def control_loop(obstacles):
     last_status = time.ticks_ms()
     block_mm = STOP_MM_BASE
-    connected = False
-    print("Waiting for driving commands from the camera board...")
+    alive_before = False
+    ever = False
+    driver = None
+    print("Ready: drive from the web page or the joystick")
     leds((0, 0, 30))
     while True:
         now = time.ticks_ms()
-        # --- read messages from the XIAO
-        n = uart.any()
-        if n:
-            buf += uart.read(n)
-            if len(buf) > 256:
-                buf = buf[-64:]
-            while b"\n" in buf:
-                line, buf = buf.split(b"\n", 1)
-                parts = line.decode("ascii", "ignore").strip().split()
-                if not parts:
-                    continue
-                try:
-                    if parts[0] == "D" and len(parts) == 3:
-                        drive.command(int(parts[1]), int(parts[2]))
-                        last_cmd = now
-                    elif parts[0] == "M" and parts[1] in ("1", "2", "3"):
-                        drive.mode = int(parts[1])
-                        print("mode", drive.mode)
-                    elif parts[0] == "H":
-                        horn(parts[1] == "1")
-                except (ValueError, IndexError):
-                    pass
+        if uart:
+            read_camera_board(now)
 
-        # --- link state
-        alive = last_cmd is not None and time.ticks_diff(now, last_cmd) < TIMEOUT_MS
-        if alive and not connected:
-            connected = True
-            print("Camera board driving")
+        # --- which controller drives
+        if not web.fresh(now):
+            web.horn = False
+        if not joy.fresh(now):
+            joy.horn = False
+        alive = web.fresh(now) or joy.fresh(now)
+        src, x, y, dz = choose(now)
+        if src is not driver and src is not None:
+            print("Driving from the", src.name)
+        driver = src
+        if alive:
+            drive.command(x, y, dz)
+        horn(web.horn or joy.horn)
+
+        if alive and not alive_before:
+            ever = True
             leds(MODE_COLOURS[drive.mode])
-        elif not alive and connected:
-            connected = False
-            print("Driving messages stopped - motors off")
-            horn(False)
+        elif not alive and alive_before:
+            print("Commands stopped - motors off")
             leds((40, 0, 0))
+        alive_before = alive
 
         # --- obstacle stop
         obstacles.poll()
@@ -268,32 +487,43 @@ def main():
                 drive.blocked = wants_forward and obstacles.nearest_mm < block_mm
             if drive.blocked and not was:
                 print("BLOCKED - obstacle at %d cm" % (obstacles.nearest_mm // 10))
+                s = joy_link["sender"]
+                if s:
+                    s.send("V")
         else:
             drive.blocked = False
 
         # --- motors and lights
         if alive:
             drive.update()
-            bar.show(drive_state(drive, now), now, BAR_COLOURS[drive.mode])
+            bar.show(drive_state(now), now, BAR_COLOURS[drive.mode])
         else:
             if drive.power != [0.0, 0.0]:
                 drive.stop_now()
-            if last_cmd is None:
-                bar.fill((0, 0, 120))                  # waiting for the camera board
-            else:
-                bar.fill((200, 0, 0))                  # commands stopped
+            bar.fill((200, 0, 0) if ever else (0, 0, 120))   # red = commands stopped, blue = waiting
 
-        # --- status back to the XIAO for the web page
-        if time.ticks_diff(now, last_status) >= STATUS_EVERY_MS:
+        # --- status back to the camera board for the web page
+        if uart and time.ticks_diff(now, last_status) >= STATUS_EVERY_MS:
             last_status = now
             near_cm = obstacles.nearest_mm // 10 if obstacles.fresh() else -1
             uart.write("S %d %d %d\n" % (near_cm, 1 if drive.blocked else 0, drive.mode))
 
-        time.sleep_ms(10)
+        await asyncio.sleep_ms(10)
+
+
+async def main():
+    bar.startup()
+    obstacles = Obstacles()
+    for m in board.motors:
+        m.enable()
+    drive.stop_now()
+    if USE_JOYSTICK:
+        asyncio.create_task(joystick_task())
+    await control_loop(obstacles)
 
 
 try:
-    main()
+    asyncio.run(main())
 finally:
     horn(False)
     for m in board.motors:

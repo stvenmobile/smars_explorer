@@ -91,6 +91,16 @@ carpet.
 - The camera sits on the Sense expansion board on top. Firmware and setup:
   [firmware/README.md](../firmware/README.md).
 
+## Driving from the web page
+
+![The robot's first drive: live camera view on the web page](images/web_page_first_drive.jpg)
+
+The first drive from the web page, with the camera board on the robot: it rolled up to a
+Wall-E figure and the status line shows the link to the Inventor working (robot connected,
+21 cm to the figure ahead). The camera sits on its side in the mount, so the picture is turned
+270 degrees on the page (`VIDEO_ROTATION` in the sketch). Setup and settings:
+[firmware/README.md](../firmware/README.md).
+
 ## Wiring summary
 
 | From | To |

@@ -76,6 +76,8 @@ At the top of `camera_web.ino`:
 - `FRAME_SIZE`: `FRAMESIZE_VGA` (640x480). Try `FRAMESIZE_QVGA` for a smoother, lower-delay picture.
 - `JPEG_QUALITY`: 10 is better, 30 is smaller and faster.
 - `FLIP_VERTICAL`, `MIRROR`: set these if the picture is upside down or back to front.
+- `VIDEO_ROTATION`: 0, 90, 180 or 270. Turns the picture on the web page. The default is 270 because the
+  camera sits on its side in the camera mount.
 - `HOSTNAME`: the `.local` name.
 
 Only one video viewer at a time. A second page will show the controls but no picture.

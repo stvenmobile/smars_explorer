@@ -51,6 +51,8 @@ const framesize_t FRAME_SIZE = FRAMESIZE_VGA; // 640x480; FRAMESIZE_QVGA (320x24
 const int JPEG_QUALITY = 12;                  // 10 (better) .. 30 (smaller, faster)
 const bool FLIP_VERTICAL = false;             // set these if the picture is upside down / mirrored
 const bool MIRROR = false;
+const int VIDEO_ROTATION = 270;               // 0, 90, 180 or 270: turns the picture on the web page
+                                              // (270 = camera on its side in the camera mount)
 const uint32_t SEND_EVERY_MS = 50;            // drive messages to the robot: 20 a second
 const uint32_t PAGE_TIMEOUT_MS = 400;         // stop relaying if the page goes quiet this long
 const uint32_t WIFI_WAIT_MS = 20000;          // then start its own access point instead
@@ -102,7 +104,10 @@ static const char PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 <style>
  body{margin:0;background:#111;color:#eee;font-family:system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
  #wrap{max-width:900px;margin:0 auto;padding:8px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
- #video{width:100%;max-width:640px;aspect-ratio:4/3;background:#000;border-radius:10px;object-fit:contain}
+ #vbox{position:relative;width:100%;max-width:640px;aspect-ratio:4/3;background:#000;border-radius:10px;overflow:hidden}
+ #vbox.side{max-width:420px;aspect-ratio:3/4}
+ #video{position:absolute;top:50%;left:50%;width:100%;height:100%;object-fit:contain;transform:translate(-50%,-50%)}
+ #vbox.side #video{width:133.34%;height:75%}
  #status{width:100%;max-width:640px;display:flex;justify-content:space-between;font-size:15px}
  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#c33;margin-right:6px}
  .ok{background:#3c3}
@@ -118,7 +123,7 @@ static const char PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
  small{color:#888}
 </style></head><body>
 <div id="wrap">
- <img id="video" alt="camera">
+ <div id="vbox"><img id="video" alt="camera"></div>
  <div id="status">
   <span><span id="link" class="dot"></span><span id="linktxt">robot: no reply</span></span>
   <span id="blocked">OBSTACLE</span>
@@ -140,6 +145,9 @@ static const char PAGE[] PROGMEM = R"rawliteral(<!DOCTYPE html>
 const video=document.getElementById('video');
 video.src='http://'+location.hostname+':81/stream';
 video.onerror=()=>setTimeout(()=>{video.src='http://'+location.hostname+':81/stream?'+Date.now()},2000);
+const rot=%ROT%;   // VIDEO_ROTATION from the sketch, filled in when the page is sent
+document.getElementById('vbox').classList.toggle('side',rot==90||rot==270);
+video.style.transform='translate(-50%,-50%) rotate('+rot+'deg)';
 
 let x=0,y=0,mode=0,horn=-1,busy=false,dragging=false;
 const keys={};
@@ -213,10 +221,15 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState!==
 
 // ------------------------------------------------------------------ web handlers
 static esp_err_t index_handler(httpd_req_t *req) {
-  Serial.println("Web page requested");
+  // send the page with VIDEO_ROTATION filled in where it says %ROT%
   httpd_resp_set_type(req, "text/html");
-  esp_err_t r = httpd_resp_send(req, PAGE, HTTPD_RESP_USE_STRLEN);
-  Serial.println(r == ESP_OK ? "Web page sent" : "Web page send failed");
+  const char *mark = strstr(PAGE, "%ROT%");
+  char num[8];
+  snprintf(num, sizeof(num), "%d", VIDEO_ROTATION);
+  esp_err_t r = httpd_resp_send_chunk(req, PAGE, mark - PAGE);
+  if (r == ESP_OK) r = httpd_resp_send_chunk(req, num, strlen(num));
+  if (r == ESP_OK) r = httpd_resp_send_chunk(req, mark + 5, HTTPD_RESP_USE_STRLEN);
+  if (r == ESP_OK) r = httpd_resp_send_chunk(req, NULL, 0);
   return r;
 }
 

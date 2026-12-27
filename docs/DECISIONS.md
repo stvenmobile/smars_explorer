@@ -3,6 +3,28 @@
 Choices made while building this robot, with the reasons, so anyone building their own can decide
 differently where their situation differs.
 
+## 2026-12-26: Drive from the web page AND the micro:bit joystick
+
+**Decision:** `src/robot.py` accepts both at once: the camera board's web page (serial link) and the
+micro:bit Joystick:bit over Bluetooth, straight to the Inventor. This partly reverses the decision
+below to retire the joystick.
+
+**Why:**
+- The web page, seeing what the camera sees, is the most interesting way to drive, but driving with
+  the physical joystick on its own is still fun from time to time.
+- The robot is now usable without the camera board fitted, or with its battery flat, or away from
+  Wi-Fi: the joystick needs only the Inventor.
+
+**How:** whichever controller is being moved drives. If both are moved at once the joystick wins,
+so the person holding it can always take over. Either can change the mode or sound the horn, and the
+micro:bit's display follows mode changes made on the page. All the safety features apply to both.
+The robot keeps looking for the joystick in the background, so it can be switched on at any time.
+
+**Trade-offs:** Bluetooth is back on the Inventor, which costs memory and some processing time.
+The earlier Bluetooth-only program ran fine alongside the distance sensor and light bar, so this is
+acceptable for now. `USE_JOYSTICK = False` at the top of `robot.py` turns it off again if the
+memory is needed later.
+
 ## 2026-12-25: Drive from a web page on the camera board instead of the micro:bit controller
 
 **Decision:** control the robot from a single web page served by the XIAO ESP32S3 Sense camera board
