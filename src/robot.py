@@ -1,5 +1,5 @@
 """
-smars_explorer - main robot program. Two ways to drive, both live at the same time:
+smars_explorer - main robot program (version: see VERSION below; printed at start-up). Two ways to drive, both live at the same time:
 
   * the web page on the camera board (XIAO ESP32S3 Sense): live video + controls over Wi-Fi,
     passed to the Inventor over a serial link
@@ -39,6 +39,8 @@ import asyncio
 import math
 import time
 
+VERSION = "1.3 (2026-12-27)"   # bump this whenever robot.py changes
+
 from machine import UART, Pin
 import pimoroni_i2c
 from inventor import Inventor, MOTOR_A, MOTOR_B
@@ -47,7 +49,7 @@ from lightbar import LightBar
 # ---- settings -------------------------------------------------------------------------
 LEFT, RIGHT = MOTOR_A, MOTOR_B        # from motor_test.py
 LEFT_DIR, RIGHT_DIR = 1, -1
-MODES = {1: 0.4, 2: 0.7, 3: 1.0}      # top speed in slow / normal / fast mode
+MODES = {1: 0.5, 2: 0.75, 3: 1.0}     # top speed in slow / normal / fast mode
 MAX_SPEED = 1.0                       # overall cap (0..1), applied on top of the mode
 START_MODE = 2
 TURN_GAIN = 0.6                       # how hard full left/right turns, relative to forward speed
@@ -58,7 +60,7 @@ HORN_HZ, HORN_VOLUME = 880, 1.0
 TIMEOUT_MS = 300                      # a source counts as gone if its messages stop for this long
 OBSTACLE_STOP = True
 STOP_MM_BASE, STOP_MM_PER_POWER = 100, 150
-SENSOR_ROWS = range(0, 6)             # rows 6-7 see the floor
+SENSOR_ROWS = range(0, 3)             # top 3 rows only: lower rows see the (shiny) floor, row 3 when the robot rocks
 SENSOR_COLS = range(1, 7)
 BRAKE_MS = 1000
 # camera board (web page)
@@ -156,9 +158,15 @@ class Obstacles:
             print("Distance sensor not available (%s) - obstacle stop is OFF" % e)
 
     def poll(self):
-        if self.sensor is None or not self.sensor.data_ready():
+        if self.sensor is None:
             return
-        d = self.sensor.get_data().distance
+        try:
+            if not self.sensor.data_ready():
+                return
+            d = self.sensor.get_data().distance
+        except Exception as e:                # e.g. a loose wire: skip this reading (obstacle stop pauses)
+            print("distance sensor read failed:", e)
+            return
         near = 9999
         for r in SENSOR_ROWS:
             for c in SENSOR_COLS:
@@ -193,14 +201,15 @@ class Drive:
         turn = fx * TURN_GAIN
         left, right = fy + turn, fy - turn
         biggest = max(1.0, abs(left), abs(right))
-        top = MODES[self.mode] * MAX_SPEED
-        self.target = [self._shape(left / biggest) * top, self._shape(right / biggest) * top]
+        top = max(MODES[self.mode] * MAX_SPEED, MIN_POWER)
+        self.target = [self._shape(left / biggest, top), self._shape(right / biggest, top)]
 
     @staticmethod
-    def _shape(v):
+    def _shape(v, top):
+        """Stick 0..1 -> power MIN_POWER..top, so even a gentle push in slow mode moves the tracks."""
         if v == 0:
             return 0.0
-        return math.copysign(MIN_POWER + (1 - MIN_POWER) * abs(v), v)
+        return math.copysign(MIN_POWER + (top - MIN_POWER) * abs(v), v)
 
     def stop_now(self):
         self.target = [0.0, 0.0]
@@ -278,6 +287,11 @@ def drive_state(now):
 _uart_buf = [b""]
 
 
+def clean_text(raw):
+    """Bytes -> text, keeping only printable ASCII (MicroPython's decode can't skip bad bytes)."""
+    return bytes(b for b in raw if 32 <= b < 127).decode()
+
+
 def read_camera_board(now):
     n = uart.any()
     if not n:
@@ -287,12 +301,13 @@ def read_camera_board(now):
         buf = buf[-64:]
     while b"\n" in buf:
         line, buf = buf.split(b"\n", 1)
-        parts = line.decode("ascii", "ignore").strip().split()
+        parts = clean_text(line).split()      # electrical noise can put stray bytes on the line
         if not parts:
             continue
         try:
             if parts[0] == "D" and len(parts) == 3:
-                web.x, web.y = int(parts[1]), int(parts[2])
+                web.x = max(-100, min(100, int(parts[1])))
+                web.y = max(-100, min(100, int(parts[2])))
                 web.t = now
             elif parts[0] == "M" and parts[1] in ("1", "2", "3"):
                 set_mode(int(parts[1]))
@@ -394,7 +409,7 @@ async def joystick_task():
                         while b"\n" in buf:
                             line, buf = buf.split(b"\n", 1)
                             try:
-                                x, y, buttons = (int(v) for v in line.decode().strip().split(","))
+                                x, y, buttons = (int(v) for v in clean_text(line).split(","))
                             except ValueError:
                                 continue
                             last_rx = now
@@ -512,6 +527,7 @@ async def control_loop(obstacles):
 
 
 async def main():
+    print("smars_explorer robot.py version", VERSION)
     bar.startup()
     obstacles = Obstacles()
     for m in board.motors:

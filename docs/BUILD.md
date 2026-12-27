@@ -75,6 +75,9 @@ carpet.
 - **Fit the antenna.** The XIAO ESP32S3 has no antenna on the board, only the U.FL socket. Without the
   stick-on antenna it still joins the Wi-Fi but the signal is about -86 dBm and the web page won't
   load; with it, -52 dBm. Press the plug straight down until it clicks.
+- **Where the antenna went:** the flat antenna is stuck under the camera lid (the Phi cover), on the
+  inside of the top. That's the highest point on the robot and it's plastic, away from the battery and
+  metal, so the signal is good. Leave a little slack in the antenna cable so the lid can be lifted off.
 
 ![BAT pads on the underside, covered with hot glue](images/build_camera_bat_pads.jpg)
 
@@ -115,3 +118,30 @@ Wall-E figure and the status line shows the link to the Inventor working (robot 
 
 See [hardware/parts](../hardware/parts/README.md) for the printed parts and build notes (motor height,
 shaft holes, track tension).
+
+## To do
+
+- **Battery level monitoring** for both batteries, shown on the web page with a low-battery warning
+  (and the light bar flashing when the robot's LiPo is nearly empty). Hardware per battery: a
+  divider of 2 x 100 kOhm resistors from battery + to GND, with a 100 nF capacitor across the lower
+  one; the middle point goes to an ADC pin and the voltage is the reading x 2 (a full 4.2 V battery
+  reads 2.1 V, safely under the 3.3 V limit).
+
+  | Battery | Battery + from | ADC pin |
+  |---|---|---|
+  | Robot LiPo | Inventor BAT input (after the Amigo's switch) | Inventor A0 (GP26), GPIO/ADC header |
+  | Camera NP-BX1 | Switched + lead to the XIAO's BAT+ pad | XIAO D0 / A0 |
+
+  Rough charge levels: 4.2 V full, 3.8 V about 60%, 3.7 V about 40-50%, 3.5 V about 10% (charge),
+  3.3 V empty. Average the readings, since the voltage dips 0.1-0.2 V while the motors run. (The
+  Pico W's own supply-voltage pin is shared with the wireless chip, so the divider is the cleaner way.)
+  Software to follow once the dividers are fitted: the Inventor adds its voltage to the status message,
+  the camera board adds its own, and the page shows both.
+
+## The finished robot
+
+![The finished robot](images/phi.jpg)
+
+The finished robot, with the Greek letter Phi inlaid in the camera lid. Under the lid: the
+camera board and its flat antenna (stuck to the inside of the top). Below: the black front panel
+with the eyes and the VL53L5CX distance sensor, and the light bar along the bottom.

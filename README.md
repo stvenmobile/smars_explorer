@@ -1,5 +1,7 @@
 # smars_explorer
 
+![The finished robot](docs/images/phi.jpg)
+
 Software experiments for a SMARS Inventor robot: a small tracked robot
 driven by a Pimoroni Inventor 2040 W, programmed in MicroPython, with a
 camera board on top so you can drive it from a web page and see what it sees.
@@ -42,7 +44,7 @@ hardware design is the work of others; see Credits below.
 Custom printed parts are in [hardware/parts](hardware/parts/README.md): battery tray, light bar,
 front panel with inlaid eyes, top deck with the NP-BX1 holder and wire slots, camera mount with the
 power switch, and a snap-on camera lid with an inlaid Greek letter Phi. Build photos and wiring:
-[docs/BUILD.md](docs/BUILD.md). Why things are the way they are: [docs/DECISIONS.md](docs/DECISIONS.md).
+[docs/BUILD.md](docs/BUILD.md). When something isn't working: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md). Why things are the way they are: [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Software
 
@@ -67,6 +69,17 @@ power switch, and a snap-on camera lid with an inlaid Greek letter Phi. Build ph
 2. **Camera board:** set up the Arduino IDE, add your Wi-Fi details and upload the sketch:
    [firmware/README.md](firmware/README.md).
 3. **Joystick (optional):** program the micro:bit: [controller/README.md](controller/README.md).
+
+## Known issues
+
+- **The distance sensor sometimes sees the floor.** The VL53L5CX sits only about 3 cm above the floor
+  and its view is split into 8 rows; the lower rows look down at the floor a short way ahead. On a
+  shiny wooden floor, and when the robot rocks forward while braking or crossing floorboard gaps, the
+  floor can look like an obstacle and trigger a false obstacle stop. `SENSOR_ROWS` near the top of
+  `src/robot.py` sets which rows count: `range(0, 6)` stopped far too often, `range(0, 5)` still
+  stops occasionally, and `range(0, 4)` still sometimes; `range(0, 3)` works well and is the setting now. Fewer
+  rows means fewer false stops, but objects lower than the sensor (about 3 cm) may not be seen.
+  A better fix, planned: make each row ignore readings at the distance where the floor should be.
 
 ## Credits
 
