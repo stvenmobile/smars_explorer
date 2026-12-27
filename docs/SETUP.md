@@ -72,8 +72,8 @@ Pick one:
 Open the REPL (the board's Python prompt) and run:
 
 ```python
-from inventor import Inventor2040W
-board = Inventor2040W()
+from inventor import Inventor
+board = Inventor()
 board.leds.set_rgb(0, 0, 40, 0)   # first LED glows green
 ```
 
@@ -88,33 +88,28 @@ m = board.motors[0]
 m.enable(); m.speed(0.5); sleep(1); m.stop()
 ```
 
-## 5. Wi-Fi credentials
+## 5. Copy the project to the board
 
-This project uses Pimoroni's `ezwifi` module (included in the Inventor
-firmware), which reads your Wi-Fi details from `secrets.py`.
+The robot needs these files in the board's root folder:
 
-Copy `src/secrets_example.py` to `src/secrets.py` and fill in
-`WIFI_SSID` and `WIFI_PASSWORD`. `secrets.py` is in `.gitignore`, so it
-never gets committed. Use a **2.4 GHz** network; the Pico W has no 5 GHz radio.
+| File | From |
+|---|---|
+| `main.py`, `robot.py`, `lightbar.py` | `src/` |
+| `vl53l5cx_firmware.bin` | ST's VL53L5CX firmware (see [BUILD.md](BUILD.md)); not in this repo |
 
-Test it from the REPL:
-
-```python
-import ezwifi
-ezwifi.connect(verbose=True)
-```
-
-## 6. Copy the project to the board
-
-Everything in `src/` goes onto the board's root folder.
+The test programs (`motor_test.py`, `sensor_test.py`, `ble_joystick_test.py`) are handy to copy too.
+`main.py` runs automatically at power-up and starts `robot.py`.
 
 With mpremote, from the repo folder:
 
 ```
-cd src
-mpremote cp -r . :
+mpremote cp src/main.py src/robot.py src/lightbar.py :
+mpremote cp path/to/vl53l5cx_firmware.bin :
 mpremote reset
 ```
 
-In VS Code/MicroPico or Thonny, upload the contents of `src/` to the board.
-A file named `main.py` on the board runs automatically at power-up.
+In Thonny or VS Code/MicroPico, upload the same files to the board's root folder.
+
+The Inventor itself doesn't use Wi-Fi: the camera board handles the web page, and the joystick
+talks Bluetooth. So `secrets.py` isn't needed on the Inventor (`src/secrets_example.py` is only for
+your own Wi-Fi experiments with Pimoroni's `ezwifi`).

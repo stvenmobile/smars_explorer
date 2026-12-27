@@ -287,12 +287,13 @@ def camera_mount():
 LID_T = 1.6                            # top thickness
 LID_CLR = 0.2                          # gap between the skirt and the mount's outside
 LID_SKIRT_T, LID_SKIRT_H = 1.2, 2.5    # skirt round the top of the walls (sides and front; open at the back)
-LID_ARM_W, LID_ARM_T = 3.0, 1.0        # snap arm on each side: width (along the robot), thickness
+LID_ARM_W, LID_ARM_T = 3.0, 1.2        # snap arm on each side: width (along the robot), thickness
+LID_ARM_EXTRA = 0.2                    # arms 0.2 mm longer than first printed: snug, and the catch clears the slot edge
 LID_ARM_X = (20.5, 23.5)               # arm position along the mount: on the straight part of the USB-C slot (x 20..25)
 LID_CATCH = 0.6                        # how far the catch reaches into the slot
 LID_SLIT = 0.6                         # slits either side of each arm so it can flex
 # Greek letter Phi inlaid flush in the top, printed in a second colour (AMS)
-PHI_DEPTH = 0.6                        # inlay depth (3 layers at 0.2 mm)
+PHI_DEPTH = LID_T                      # inlay goes through the whole top, so it starts on the first layer
 PHI_BAR = (21.0, 2.4)                  # upright stroke: length (along the robot), width
 PHI_RING = (15.0, 11.0, 2.2)           # the O: across the robot, along the robot, stroke
 
@@ -321,13 +322,13 @@ def camera_lid(cinfo):
     ring = ellipse(ra, rb) - ellipse(ra - 2 * rs, rb - 2 * rs)
     bar = CrossSection.square([bl, bw]).translate([-bl / 2, -bw / 2])
     phi2d = (ring + bar).translate([xc, 0])
-    phi = Manifold.extrude(phi2d, PHI_DEPTH + 0.01).translate([0, 0, zt - PHI_DEPTH])
+    phi = Manifold.extrude(phi2d, PHI_DEPTH + 0.02).translate([0, 0, zt - PHI_DEPTH - 0.01])
     lid = lid - phi
     # snap arms: run down the outside of each side wall to the USB-C slot; the catch hooks under the slot's top edge
     sl, sz = CAM_USB_SLOT
     slot_top = cinfo['lens_z'] + sz / 2
     ax0, ax1 = LID_ARM_X
-    ztop_catch = slot_top - 0.2
+    ztop_catch = slot_top - 0.2 - LID_ARM_EXTRA
     zc0 = ztop_catch - 1.6                                   # catch height 1.6 (0.4 flat + 1.2 lead-in)
     yi = hy + LID_CLR                                         # inner face of the arm
     for sgn in (-1, 1):
